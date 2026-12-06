@@ -221,3 +221,37 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------------------
+# AgentCare project-specific
+# ---------------------------------------------------------------------------
+
+# Secrets: only the example file is committed
+.env.*
+!.env.example
+
+# Local runtime data (uploaded documents, database files, backups)
+uploads/
+storage/
+pgdata/
+backups/
+*.dump
+*.sql.gz
+
+# TLS certificates and certbot state (never commit private keys)
+deploy/certbot/
+*.pem
+*.key
+
+# Logs
+logs/
+*.log
+
+# Editor: share project settings and recommended extensions, ignore the rest
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# OS files
+.DS_Store
+Thumbs.db
