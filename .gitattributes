@@ -1,0 +1,19 @@
+# Normalize line endings: store text files with LF in the repository and
+# check them out with LF too, on every OS. This keeps diffs clean between
+# Windows and Linux, and prevents CRLF breaking scripts inside Docker containers.
+* text=auto eol=lf
+
+# Windows-only scripts need CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binary files: never touch line endings or try to diff them
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.zip  binary
+*.gz   binary
