@@ -1,0 +1,30 @@
+# Local development services. Start with: docker compose up -d
+# Values come from .env (see .env.example), so the app and the database share them.
+name: agentcare
+
+services:
+  postgres:
+    # Major version pinned: minor updates (18.1 -> 18.2) are bug fixes only.
+    image: postgres:18
+    environment:
+      # ":?" stops `docker compose up` with this message when the variable is missing.
+      POSTGRES_USER: ${AGENTCARE_DB_USER:?set AGENTCARE_DB_USER in .env}
+      POSTGRES_PASSWORD: ${AGENTCARE_DB_PASSWORD:?set AGENTCARE_DB_PASSWORD in .env}
+      POSTGRES_DB: ${AGENTCARE_DB_NAME:?set AGENTCARE_DB_NAME in .env}
+    ports:
+      # Reachable from this computer only, not from the rest of the network.
+      - "127.0.0.1:${AGENTCARE_DB_PORT:-5432}:5432"
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql (not .../data).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # "$$" passes a literal "$" to the container, so its own variables are used.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  # Named volume: data survives `docker compose down`, and is removed only by `down -v`.
+  pgdata:

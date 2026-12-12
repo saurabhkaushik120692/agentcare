@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings, get_settings
+from app.core.config import get_settings, load_settings
 
 
 @pytest.fixture(autouse=True)
@@ -15,25 +15,31 @@ def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
     Settings looks for ".env" in the current folder, so we move into an empty
     temporary folder and remove any AGENTCARE_ variables from the environment.
+    Then we set the one required value, so each test only sets what it checks.
     """
     monkeypatch.chdir(tmp_path)
     for name in list(os.environ):
         if name.upper().startswith("AGENTCARE_"):
             monkeypatch.delenv(name)
+    monkeypatch.setenv("AGENTCARE_DB_PASSWORD", "test-password")
 
 
 def test_defaults_when_nothing_is_set() -> None:
-    settings = Settings()
+    settings = load_settings()
 
     assert settings.app_env == "dev"
     assert settings.log_level == "INFO"
     assert settings.log_format == "text"
+    assert settings.db_host == "localhost"
+    assert settings.db_port == 5432
+    assert settings.db_user == "agentcare"
+    assert settings.db_name == "agentcare"
 
 
 def test_reads_prefixed_environment_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENTCARE_LOG_LEVEL", "DEBUG")
 
-    settings = Settings()
+    settings = load_settings()
 
     assert settings.log_level == "DEBUG"
 
@@ -41,7 +47,7 @@ def test_reads_prefixed_environment_variable(monkeypatch: pytest.MonkeyPatch) ->
 def test_ignores_variable_without_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
 
-    settings = Settings()
+    settings = load_settings()
 
     assert settings.log_level == "INFO"
 
@@ -50,13 +56,13 @@ def test_rejects_invalid_value(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENTCARE_LOG_LEVEL", "LOUD")
 
     with pytest.raises(ValidationError):
-        Settings()
+        load_settings()
 
 
 def test_reads_env_file(tmp_path: Path) -> None:
     (tmp_path / ".env").write_text("AGENTCARE_LOG_FORMAT=json\n", encoding="utf-8")
 
-    settings = Settings()
+    settings = load_settings()
 
     assert settings.log_format == "json"
 
@@ -67,7 +73,7 @@ def test_environment_variable_wins_over_env_file(
     (tmp_path / ".env").write_text("AGENTCARE_LOG_FORMAT=json\n", encoding="utf-8")
     monkeypatch.setenv("AGENTCARE_LOG_FORMAT", "text")
 
-    settings = Settings()
+    settings = load_settings()
 
     assert settings.log_format == "text"
 
@@ -76,10 +82,32 @@ def test_rejects_unknown_prefixed_variable_in_env_file(tmp_path: Path) -> None:
     (tmp_path / ".env").write_text("AGENTCARE_LOG_LEVLE=DEBUG\n", encoding="utf-8")
 
     with pytest.raises(ValidationError):
-        Settings()
+        load_settings()
 
 
 def test_get_settings_returns_the_same_object_every_time() -> None:
     get_settings.cache_clear()
 
     assert get_settings() is get_settings()
+
+
+def test_db_password_is_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AGENTCARE_DB_PASSWORD")
+
+    with pytest.raises(ValidationError):
+        load_settings()
+
+
+def test_db_password_is_hidden_when_printed() -> None:
+    settings = load_settings()
+
+    assert "test-password" not in repr(settings)
+    assert settings.db_password.get_secret_value() == "test-password"
+
+
+@pytest.mark.parametrize("port", ["0", "70000", "abc"])
+def test_rejects_invalid_db_port(monkeypatch: pytest.MonkeyPatch, port: str) -> None:
+    monkeypatch.setenv("AGENTCARE_DB_PORT", port)
+
+    with pytest.raises(ValidationError):
+        load_settings()

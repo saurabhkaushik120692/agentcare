@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AppEnv = Literal["dev", "test", "prod"]
@@ -32,8 +33,27 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
     log_format: LogFormat = "text"
 
+    # PostgreSQL connection parts. app/db builds the connection URL from them.
+    db_host: str = "localhost"
+    db_port: int = Field(default=5432, ge=1, le=65535)
+    db_user: str = "agentcare"
+    # Required: no default, so a missing password stops the app at startup.
+    # SecretStr prints as "**********" in logs and reprs.
+    db_password: SecretStr
+    db_name: str = "agentcare"
+
+
+def load_settings() -> Settings:
+    """Read settings from the environment and the .env file.
+
+    Pyright reads `Settings()` like a normal constructor call and reports the
+    required `db_password` as a missing argument. It cannot know that pydantic-settings
+    fills it from the environment, so the warning is silenced here, in one place.
+    """
+    return Settings()  # pyright: ignore[reportCallIssue]
+
 
 @lru_cache
 def get_settings() -> Settings:
     """Return the app's settings, reading the environment only on the first call."""
-    return Settings()
+    return load_settings()

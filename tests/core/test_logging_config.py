@@ -6,6 +6,7 @@ import sys
 from collections.abc import Iterator
 
 import pytest
+from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.core.logging_config import (
@@ -89,7 +90,8 @@ def test_text_formatter_is_readable_and_shows_extras() -> None:
 
 @pytest.mark.usefixtures("restore_logging")
 def test_configure_logging_writes_json_to_stdout(capsys: pytest.CaptureFixture[str]) -> None:
-    configure_logging(Settings(log_format="json", log_level="INFO"))
+    settings = Settings(log_format="json", log_level="INFO", db_password=SecretStr("unused"))
+    configure_logging(settings)
 
     logging.getLogger("app.test").info("hello", extra={"patient_id": 7})
     logging.getLogger("app.test").debug("hidden below INFO")
