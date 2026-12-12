@@ -86,8 +86,8 @@ async def test_logs_status_500_when_the_route_raises(
 ) -> None:
     caplog.set_level(logging.INFO, logger="app.access")
 
-    with pytest.raises(RuntimeError):
-        await app_client.get("/test/crash")
+    response = await app_client.get("/test/crash")
 
+    assert response.status_code == 500
     [record] = [r for r in caplog.records if r.name == "app.access"]
     assert getattr(record, "status") == 500  # noqa: B009

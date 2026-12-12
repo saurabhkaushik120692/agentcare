@@ -1,4 +1,5 @@
-"""HTTP middleware: give every request an ID and write one access log line for it."""
+"""HTTP middleware: give every request an ID, write one access log line for it,
+and turn unexpected exceptions into a 500 response that carries that ID."""
 
 import logging
 import re
@@ -10,6 +11,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from app.core.logging_config import request_id_var
+from app.web.errors import unhandled_error_response
 
 logger = logging.getLogger("app.access")
 
@@ -37,9 +39,15 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         # From here on, every log line in this request (any module) carries this ID.
         token = request_id_var.set(request_id)
         start = time.perf_counter()
-        status_code = 500  # what the client gets if the route raises an error
+        status_code = 500  # if even the error handling below fails
         try:
-            response = await call_next(request)  # runs the route and inner middleware
+            try:
+                response = await call_next(request)  # runs the route and inner middleware
+            except Exception as exc:
+                # Errors with a registered handler (AppError, 404...) never get here;
+                # only unexpected ones do. Build the 500 here, while the request ID
+                # is still set, instead of in a handler that runs outside this one.
+                response = unhandled_error_response(request, exc)
             status_code = response.status_code
             response.headers[REQUEST_ID_HEADER] = request_id
             return response
