@@ -1,0 +1,61 @@
+"""Domain exceptions: the errors our own code raises on purpose.
+
+Services, repositories, the workflow and the worker raise these. They know nothing
+about HTTP: the web layer decides which status code and page each one gets. That way
+a background job or a phase 2 agent tool can catch `NotFound` without any web code.
+
+Every message here may be shown to the user, so it must never contain internal
+details (SQL, file paths, other people's data). Put those in the log, or chain the
+original exception with `raise ExternalServiceError() from exc`.
+"""
+
+from typing import ClassVar
+
+
+class AppError(Exception):
+    """Base class for every expected error in AgentCare.
+
+    Subclasses only change the two class attributes below. Callers can pass a more
+    specific, still user-safe, message: `raise NotFound("Appointment not found.")`.
+    """
+
+    # A short, stable name for the error kind. JSON clients and tests match on it,
+    # so it must not change when we reword the message.
+    code: ClassVar[str] = "app_error"
+    default_message: ClassVar[str] = "The request could not be completed."
+
+    def __init__(self, message: str | None = None) -> None:
+        self.message = message or self.default_message
+        super().__init__(self.message)
+
+
+class NotFound(AppError):  # noqa: N818 (domain name reads better without "Error")
+    """The record does not exist, or the current user may not know that it exists.
+
+    Services also raise this for other users' records (ADR 0004), so a patient
+    cannot find out which appointment IDs exist by trying them.
+    """
+
+    code = "not_found"
+    default_message = "We could not find what you were looking for."
+
+
+class PermissionDenied(AppError):  # noqa: N818
+    """The user is signed in but their role may not perform this action."""
+
+    code = "permission_denied"
+    default_message = "You do not have permission to do this."
+
+
+class Conflict(AppError):  # noqa: N818
+    """The action clashes with the current state, e.g. the slot was just booked."""
+
+    code = "conflict"
+    default_message = "This action conflicts with the current state. Please refresh and try again."
+
+
+class ExternalServiceError(AppError):
+    """An outside service (email, storage, later the LLM) failed after retries."""
+
+    code = "external_service_error"
+    default_message = "A service we depend on is not responding. Please try again later."
