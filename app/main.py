@@ -1,9 +1,19 @@
-"""Application entry point. Uvicorn loads `app.main:app`."""
+"""Application entry point. Uvicorn builds the app by calling create_app():
+
+    uv run uvicorn app.main:create_app --factory --reload
+
+Importing this module has no side effects (no settings read, no logging set up), so
+tests and tools can import it freely.
+"""
+
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app.core.config import Settings, get_settings
 from app.core.logging_config import configure_logging
+from app.db.engine import make_engine, make_session_factory
 from app.web.errors import register_error_handlers
 from app.web.middleware import RequestIdMiddleware
 from app.web.routes import health
@@ -18,13 +28,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings = get_settings()
     configure_logging(settings)
 
-    app = FastAPI(title="AgentCare")
+    # Creating the engine opens no connection yet, so it is safe to do here. Doing it
+    # here (not in lifespan) also means tests that skip lifespan still get an engine.
+    engine = make_engine(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        # Code before `yield` runs at startup, code after it at shutdown.
+        yield
+        # Close every pooled connection cleanly, so Postgres doesn't log them as
+        # dropped when the server stops.
+        await engine.dispose()
+
+    app = FastAPI(title="AgentCare", lifespan=lifespan)
+    # app.state is the app's own storage: one engine and one session factory per app,
+    # read back in app/web/deps.py.
+    app.state.engine = engine
+    app.state.session_factory = make_session_factory(engine)
     app.include_router(health.router)
     register_error_handlers(app)
     # Starlette runs the middleware added last first. Keep this one last, so the
     # request ID is set before any other middleware or route runs.
     app.add_middleware(RequestIdMiddleware)
     return app
-
-
-app = create_app()
