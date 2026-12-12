@@ -140,3 +140,44 @@ async def test_domain_error_is_logged_as_warning_without_traceback(
     [record] = [r for r in caplog.records if r.name == "app.errors"]
     assert record.levelno == logging.WARNING
     assert record.exc_info is None
+
+
+# --- HTML error pages for browsers -------------------------------------------------
+
+BROWSER_ACCEPT = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+
+async def test_browser_gets_an_html_page_with_message_and_reference(
+    app_client: AsyncClient,
+) -> None:
+    response = await app_client.get("/test/raise/not-found", headers=BROWSER_ACCEPT)
+
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Not Found" in response.text
+    assert "Appointment not found." in response.text
+    assert response.headers["X-Request-ID"] in response.text
+
+
+async def test_browser_gets_the_html_404_page_for_an_unknown_url(client: AsyncClient) -> None:
+    response = await client.get("/no/such/page", headers=BROWSER_ACCEPT)
+
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("text/html")
+
+
+async def test_browser_500_page_shows_reference_but_no_internal_details(
+    app_client: AsyncClient,
+) -> None:
+    response = await app_client.get("/test/crash", headers=BROWSER_ACCEPT)
+
+    assert response.status_code == 500
+    assert "Internal Server Error" in response.text
+    assert response.headers["X-Request-ID"] in response.text
+    assert "hunter2" not in response.text
+
+
+async def test_error_responses_vary_by_accept_header(client: AsyncClient) -> None:
+    response = await client.get("/no/such/page")
+
+    assert response.headers["Vary"] == "Accept"

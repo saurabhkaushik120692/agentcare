@@ -47,7 +47,7 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
                 # Errors with a registered handler (AppError, 404...) never get here;
                 # only unexpected ones do. Build the 500 here, while the request ID
                 # is still set, instead of in a handler that runs outside this one.
-                response = unhandled_error_response(exc)
+                response = unhandled_error_response(request, exc)
             status_code = response.status_code
             response.headers[REQUEST_ID_HEADER] = request_id
             return response

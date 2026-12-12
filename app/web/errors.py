@@ -1,9 +1,9 @@
 """Turn exceptions into HTTP error responses, all in one place.
 
 Routes and services never build error responses themselves. They raise, and the
-handlers here decide the status code and the body. For now every body is JSON:
+handlers here decide the status code and the body. Browsers (which ask for HTML)
+get an error page; every other client (tests, curl, a React UI, agents) gets JSON:
     {"error": {"code": "not_found", "message": "...", "request_id": "..."}}
-Step 3 adds an HTML page for browsers.
 """
 
 import logging
@@ -19,6 +19,7 @@ from starlette.responses import JSONResponse, Response
 
 from app.core.errors import AppError, Conflict, ExternalServiceError, NotFound, PermissionDenied
 from app.core.logging_config import request_id_var
+from app.web.templating import templates
 
 logger = logging.getLogger("app.errors")
 
@@ -43,7 +44,14 @@ def status_for(error: AppError) -> int:
     return 400  # a plain AppError: something about the request was not acceptable
 
 
+def wants_html(request: Request) -> bool:
+    """True if the client asked for a web page. Browsers send text/html in Accept;
+    fetch(), curl and httpx send */* or application/json and get JSON."""
+    return "text/html" in request.headers.get("accept", "")
+
+
 def error_response(
+    request: Request,
     status: int,
     code: str,
     message: str,
@@ -51,16 +59,25 @@ def error_response(
     details: list[dict[str, Any]] | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> Response:
-    """Build the one error body shape every client sees."""
-    body: dict[str, Any] = {
-        "code": code,
-        "message": message,
-        # Shown to the user as a reference, so support can find the matching log lines.
-        "request_id": request_id_var.get(),
-    }
+    """Build the error response: an HTML page for browsers, JSON for everyone else."""
+    # Shown to the user as a reference, so support can find the matching log lines.
+    request_id = request_id_var.get()
+    # The body depends on the Accept header, so tell caches to key on it too.
+    all_headers = {**(headers or {}), "Vary": "Accept"}
+    if wants_html(request):
+        context = {
+            "status": status,
+            "title": HTTPStatus(status).phrase,  # e.g. "Not Found"
+            "message": message,
+            "request_id": request_id,
+        }
+        return templates.TemplateResponse(
+            request, "errors/error.html", context, status_code=status, headers=all_headers
+        )
+    body: dict[str, Any] = {"code": code, "message": message, "request_id": request_id}
     if details is not None:
         body["details"] = details
-    return JSONResponse({"error": body}, status_code=status, headers=headers)
+    return JSONResponse({"error": body}, status_code=status, headers=all_headers)
 
 
 # Starlette types every handler as (Request, Exception), so the handlers below take
@@ -80,18 +97,18 @@ async def handle_app_error(request: Request, exc: Exception) -> Response:
         exc.code,
         extra={"error_code": exc.code, "status": status, "cause": cause},
     )
-    return error_response(status, exc.code, exc.message)
+    return error_response(request, status, exc.code, exc.message)
 
 
 async def handle_http_exception(request: Request, exc: Exception) -> Response:
     """Errors from routing itself: unknown URL (404), wrong method (405)."""
     assert isinstance(exc, StarletteHTTPException)
     if exc.status_code == 404:
-        return error_response(404, NotFound.code, NotFound.default_message)
+        return error_response(request, 404, NotFound.code, NotFound.default_message)
     phrase = HTTPStatus(exc.status_code).phrase  # e.g. "Method Not Allowed"
     code = phrase.lower().replace(" ", "_")  # e.g. "method_not_allowed"
     # Keep Starlette's headers: a 405 must say which methods are allowed.
-    return error_response(exc.status_code, code, phrase + ".", headers=exc.headers)
+    return error_response(request, exc.status_code, code, phrase + ".", headers=exc.headers)
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
@@ -101,11 +118,11 @@ async def handle_validation_error(request: Request, exc: Exception) -> Response:
     # which could be a password or a phone number.
     details = [{"loc": list(err["loc"]), "msg": err["msg"]} for err in exc.errors()]
     return error_response(
-        422, "validation_error", "Some fields are missing or invalid.", details=details
+        request, 422, "validation_error", "Some fields are missing or invalid.", details=details
     )
 
 
-def unhandled_error_response(exc: Exception) -> Response:
+def unhandled_error_response(request: Request, exc: Exception) -> Response:
     """A bug or outage we did not expect. Called by RequestIdMiddleware.
 
     It runs inside that middleware (not as a FastAPI handler) so the request ID is
@@ -114,7 +131,7 @@ def unhandled_error_response(exc: Exception) -> Response:
     # logger.exception logs at ERROR and adds the full traceback.
     logger.exception("unhandled error: %s", type(exc).__name__)
     # Never the exception text: it can hold SQL, file paths or personal data.
-    return error_response(500, "internal_error", INTERNAL_ERROR_MESSAGE)
+    return error_response(request, 500, "internal_error", INTERNAL_ERROR_MESSAGE)
 
 
 def register_error_handlers(app: FastAPI) -> None:
