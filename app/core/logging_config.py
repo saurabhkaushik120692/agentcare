@@ -18,7 +18,13 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 # Attribute names every LogRecord has. Any other attribute came from `extra=`.
 _BLANK_RECORD = logging.LogRecord("", 0, "", 0, "", None, None)
-_STANDARD_RECORD_ATTRS = frozenset(vars(_BLANK_RECORD)) | {"message", "asctime", "request_id"}
+# color_message is a duplicate of the message with terminal colours, added by uvicorn.
+_STANDARD_RECORD_ATTRS = frozenset(vars(_BLANK_RECORD)) | {
+    "message",
+    "asctime",
+    "request_id",
+    "color_message",
+}
 
 TEXT_FORMAT = "%(asctime)s %(levelname)-8s %(name)s [req=%(request_id)s] %(message)s"
 
@@ -91,7 +97,10 @@ def configure_logging(settings: Settings) -> None:
             # flow up to the root logger, so they get our format too.
             "loggers": {
                 "uvicorn": {"handlers": [], "propagate": True},
-                "uvicorn.access": {"handlers": [], "propagate": True},
+                # Our middleware writes the access line instead (with request ID and
+                # duration), so uvicorn's own access line is silenced. It only logs
+                # at INFO, so a WARNING threshold hides it.
+                "uvicorn.access": {"handlers": [], "propagate": True, "level": "WARNING"},
             },
         }
     )
