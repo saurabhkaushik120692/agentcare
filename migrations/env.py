@@ -1,7 +1,9 @@
 """Alembic's entry point: run by every `alembic` command that touches the database.
 
 Adapted from Alembic's "async" template. Differences from the template:
-- the database URL comes from our Settings (.env), not from a config file;
+- the database URL comes from our Settings (.env), not from a config file. Code
+  that runs migrations itself (the test fixtures) can pass its own Settings in
+  `config.attributes["settings"]`;
 - logging uses our own configuration, so migration logs look like app logs;
 - target_metadata is our Base.metadata, so `alembic revision --autogenerate` can
   compare the models with the real database.
@@ -15,13 +17,19 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.logging_config import configure_logging
 from app.db.base import Base
 from app.db.engine import build_database_url
 
-settings = get_settings()
-configure_logging(settings)
+passed_settings: Settings | None = context.config.attributes.get("settings")
+if passed_settings is None:
+    # Run from the command line: read .env and set up logging ourselves.
+    settings = get_settings()
+    configure_logging(settings)
+else:
+    # Run from Python code (the tests): that code already set up logging.
+    settings = passed_settings
 
 # Import every model, so each table is registered on Base.metadata before Alembic
 # compares it with the database. A model that isn't imported looks "deleted" to

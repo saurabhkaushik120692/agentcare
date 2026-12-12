@@ -1,4 +1,10 @@
-"""Application entry point. Uvicorn loads `app.main:app`."""
+"""Application entry point. Uvicorn builds the app by calling create_app():
+
+    uv run uvicorn app.main:create_app --factory --reload
+
+Importing this module has no side effects (no settings read, no logging set up), so
+tests and tools can import it freely.
+"""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -45,6 +51,3 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # request ID is set before any other middleware or route runs.
     app.add_middleware(RequestIdMiddleware)
     return app
-
-
-app = create_app()

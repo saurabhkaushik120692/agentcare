@@ -29,3 +29,10 @@ async def test_ready_returns_503_when_database_is_unreachable() -> None:
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "external_service_error"
     await app.state.engine.dispose()
+
+
+async def test_ready_returns_ok_when_database_answers(db_client: AsyncClient) -> None:
+    response = await db_client.get("/ready")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "database": "ok"}

@@ -3,7 +3,6 @@
 import json
 import logging
 import sys
-from collections.abc import Iterator
 
 import pytest
 from pydantic import SecretStr
@@ -34,16 +33,6 @@ def make_record(
     )
     RequestIdFilter().filter(record)
     return record
-
-
-@pytest.fixture
-def restore_logging() -> Iterator[None]:
-    """Put the root logger back as it was, since configure_logging changes it globally."""
-    root = logging.getLogger()
-    handlers, level = root.handlers[:], root.level
-    yield
-    root.handlers[:] = handlers
-    root.setLevel(level)
 
 
 def test_filter_uses_dash_outside_a_request() -> None:
@@ -88,7 +77,6 @@ def test_text_formatter_is_readable_and_shows_extras() -> None:
     assert "app.services.booking [req=-] appointment booked appointment_id=42" in line
 
 
-@pytest.mark.usefixtures("restore_logging")
 def test_configure_logging_writes_json_to_stdout(capsys: pytest.CaptureFixture[str]) -> None:
     settings = Settings(log_format="json", log_level="INFO", db_password=SecretStr("unused"))
     configure_logging(settings)
