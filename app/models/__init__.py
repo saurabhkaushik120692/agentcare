@@ -6,5 +6,7 @@ from this file looks "deleted" to autogenerate.
 """
 
 from app.models.user import Role, User
+from app.models.user_session import UserSession
+from app.models.user_token import TokenPurpose, UserToken
 
-__all__ = ["Role", "User"]
+__all__ = ["Role", "TokenPurpose", "User", "UserSession", "UserToken"]

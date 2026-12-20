@@ -1,0 +1,48 @@
+"""Small helpers that build valid model objects for tests.
+
+Each test overrides only the fields it cares about, so the test shows what matters
+and doesn't break when an unrelated required column is added later.
+"""
+
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from app.models import Role, TokenPurpose, User, UserSession, UserToken
+
+
+def make_user(email: str = "ana@example.com", **overrides: object) -> User:
+    fields: dict[str, object] = {
+        "email": email,
+        "full_name": "Ana Patient",
+        "role": Role.PATIENT,
+        **overrides,
+    }
+    return User(**fields)
+
+
+def random_token_hash() -> bytes:
+    """The SHA-256 of a fresh random token: 32 bytes, as the tables expect."""
+    return hashlib.sha256(secrets.token_bytes(32)).digest()
+
+
+def make_session(user: User, **overrides: object) -> UserSession:
+    fields: dict[str, object] = {
+        "user": user,
+        "token_hash": random_token_hash(),
+        "csrf_token": secrets.token_urlsafe(32),
+        "expires_at": datetime.now(UTC) + timedelta(days=7),
+        **overrides,
+    }
+    return UserSession(**fields)
+
+
+def make_token(user: User, **overrides: object) -> UserToken:
+    fields: dict[str, object] = {
+        "user": user,
+        "purpose": TokenPurpose.ACTIVATION,
+        "token_hash": random_token_hash(),
+        "expires_at": datetime.now(UTC) + timedelta(hours=72),
+        **overrides,
+    }
+    return UserToken(**fields)

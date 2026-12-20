@@ -10,18 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Role, User
+from tests.support.factories import make_user
 
 pytestmark = pytest.mark.anyio
-
-
-def make_user(email: str = "ana@example.com", **overrides: object) -> User:
-    fields: dict[str, object] = {
-        "email": email,
-        "full_name": "Ana Patient",
-        "role": Role.PATIENT,
-        **overrides,
-    }
-    return User(**fields)
 
 
 async def test_database_fills_in_id_defaults_and_timestamps(db_session: AsyncSession) -> None:
