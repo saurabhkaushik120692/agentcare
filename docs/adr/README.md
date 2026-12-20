@@ -17,6 +17,7 @@ Accepted ADRs are not edited. If a decision changes, a new ADR supersedes the ol
 | [0008](0008-config-errors-audit-jobs.md) | Config, error handling, audit logging and background jobs | Accepted |
 | [0009](0009-email-and-deployment.md) | Email delivery and deployment on EC2 | Accepted |
 | [0010](0010-testing-and-tooling.md) | Testing and tooling | Accepted |
+| [0011](0011-login-session-details.md) | Login, session and CSRF details (refines 0004) | Accepted |
 
 ## Template
 
