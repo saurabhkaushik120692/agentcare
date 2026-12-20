@@ -1,6 +1,7 @@
 """Tests for the Settings class and get_settings()."""
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,10 @@ def test_defaults_when_nothing_is_set() -> None:
     assert settings.db_port == 5432
     assert settings.db_user == "agentcare"
     assert settings.db_name == "agentcare"
+    assert settings.session_cookie_name == "agentcare_session"
+    assert settings.session_lifetime == timedelta(hours=12)
+    assert settings.session_idle_timeout == timedelta(minutes=30)
+    assert settings.cookie_secure is True
 
 
 def test_reads_prefixed_environment_variable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -111,3 +116,37 @@ def test_rejects_invalid_db_port(monkeypatch: pytest.MonkeyPatch, port: str) -> 
 
     with pytest.raises(ValidationError):
         load_settings()
+
+
+def test_reads_session_durations_as_hours_minutes_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AGENTCARE_SESSION_LIFETIME", "08:00:00")
+    monkeypatch.setenv("AGENTCARE_SESSION_IDLE_TIMEOUT", "00:15:00")
+
+    settings = load_settings()
+
+    assert settings.session_lifetime == timedelta(hours=8)
+    assert settings.session_idle_timeout == timedelta(minutes=15)
+
+
+@pytest.mark.parametrize("name", ["AGENTCARE_SESSION_LIFETIME", "AGENTCARE_SESSION_IDLE_TIMEOUT"])
+def test_rejects_a_zero_session_duration(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setenv(name, "00:00:00")
+
+    with pytest.raises(ValidationError):
+        load_settings()
+
+
+def test_rejects_idle_timeout_not_shorter_than_lifetime(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENTCARE_SESSION_LIFETIME", "01:00:00")
+    monkeypatch.setenv("AGENTCARE_SESSION_IDLE_TIMEOUT", "01:00:00")
+
+    with pytest.raises(ValidationError, match="shorter than session_lifetime"):
+        load_settings()
+
+
+def test_secure_cookies_can_be_turned_off_for_local_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENTCARE_COOKIE_SECURE", "false")
+
+    assert load_settings().cookie_secure is False

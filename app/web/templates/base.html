@@ -11,6 +11,17 @@
   <nav class="navbar bg-white border-bottom mb-4">
     <div class="container">
       <a class="navbar-brand" href="/">AgentCare</a>
+      {# `current` is the signed-in user's CurrentSession, passed by each page's route. #}
+      {% if current %}
+      <div class="d-flex align-items-center gap-3">
+        <span class="text-muted" data-testid="nav-user">{{ current.full_name }}</span>
+        {# Logout is a POST form with the session's CSRF token, never a plain link. #}
+        <form method="post" action="/logout" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+          <button type="submit" class="btn btn-outline-secondary btn-sm">Sign out</button>
+        </form>
+      </div>
+      {% endif %}
     </div>
   </nav>
   <main class="container">

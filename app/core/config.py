@@ -1,9 +1,10 @@
 """Application settings, read from environment variables and the .env file."""
 
+from datetime import timedelta
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AppEnv = Literal["dev", "test", "prod"]
@@ -41,6 +42,27 @@ class Settings(BaseSettings):
     # SecretStr prints as "**********" in logs and reprs.
     db_password: SecretStr
     db_name: str = "agentcare"
+
+    # Login sessions (ADR 0004). Durations are written as HH:MM:SS in .env, e.g. 12:00:00.
+    session_cookie_name: str = "agentcare_session"
+    # Absolute limit: a session ends this long after login, however active it is.
+    session_lifetime: timedelta = Field(default=timedelta(hours=12), gt=timedelta(0))
+    # Idle limit: a session also ends after this long with no request.
+    session_idle_timeout: timedelta = Field(default=timedelta(minutes=30), gt=timedelta(0))
+    # Secure cookies are only sent over HTTPS. True unless turned off, so production is
+    # safe even if the setting is forgotten. Set it to false for plain-HTTP local runs.
+    cookie_secure: bool = True
+
+    # Password given to every demo user the seed script creates (python -m app.seed).
+    # Optional: only the seed script needs it, and the app runs without it.
+    seed_password: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _idle_timeout_shorter_than_lifetime(self) -> Self:
+        # mode="after": runs once every field is parsed, so it can compare two of them.
+        if self.session_idle_timeout >= self.session_lifetime:
+            raise ValueError("session_idle_timeout must be shorter than session_lifetime")
+        return self
 
 
 def load_settings() -> Settings:

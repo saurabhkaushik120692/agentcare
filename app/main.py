@@ -13,10 +13,11 @@ from fastapi import FastAPI
 
 from app.core.config import Settings, get_settings
 from app.core.logging_config import configure_logging
+from app.core.security import PasswordHasher
 from app.db.engine import make_engine, make_session_factory
 from app.web.errors import register_error_handlers
 from app.web.middleware import RequestIdMiddleware
-from app.web.routes import health
+from app.web.routes import auth, health, home
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -43,9 +44,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="AgentCare", lifespan=lifespan)
     # app.state is the app's own storage: one engine and one session factory per app,
     # read back in app/web/deps.py.
+    app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
+    app.state.password_hasher = PasswordHasher()
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(home.router)
     register_error_handlers(app)
     # Starlette runs the middleware added last first. Keep this one last, so the
     # request ID is set before any other middleware or route runs.
