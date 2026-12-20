@@ -81,11 +81,11 @@ async def test_a_corrupt_stored_hash_is_an_error_not_a_wrong_password(
         await hasher.verify("anything", "not-a-hash")
 
 
-def test_default_hasher_is_argon2id() -> None:
-    # Builds the real, slow setup once to check what production uses.
-    hasher = PasswordHasher()
+async def test_default_hasher_is_argon2id() -> None:
+    # Uses the real, slow setup once to check what production uses.
+    stored = await PasswordHasher().hash("s3cret-pass")
 
-    assert hasher._dummy_hash.startswith("$argon2id$")  # pyright: ignore[reportPrivateUsage]
+    assert stored.startswith("$argon2id$")
 
 
 def test_new_token_is_random_and_url_safe() -> None:

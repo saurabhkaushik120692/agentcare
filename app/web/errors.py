@@ -10,12 +10,13 @@ import logging
 from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from app.core.errors import (
     AppError,
@@ -107,7 +108,20 @@ async def handle_app_error(request: Request, exc: Exception) -> Response:
         exc.code,
         extra={"error_code": exc.code, "status": status, "cause": cause},
     )
+    if isinstance(exc, NotAuthenticated) and wants_html(request):
+        return login_redirect(request)
     return error_response(request, status, exc.code, exc.message)
+
+
+def login_redirect(request: Request) -> Response:
+    """Send a browser to the login page, remembering where it wanted to go.
+
+    303 See Other: the browser follows it with a GET, even if this was a POST.
+    """
+    target = request.url.path
+    if request.url.query:
+        target += "?" + request.url.query
+    return RedirectResponse("/login?" + urlencode({"next": target}), status_code=303)
 
 
 async def handle_http_exception(request: Request, exc: Exception) -> Response:

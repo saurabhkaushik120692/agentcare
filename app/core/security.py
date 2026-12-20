@@ -62,19 +62,16 @@ class PasswordCheck:
 class PasswordHasher:
     """Hashes and checks passwords without blocking the event loop.
 
-    Make one per application (it is stored on app.state later), not one per request:
-    creating it computes a hash, which takes as long as a login.
+    Make one per application (create_app stores it on app.state), not one per request:
+    it keeps the dummy hash it computes on first use.
     """
 
     def __init__(self, password_hash: PasswordHash | None = None) -> None:
         # pwdlib's recommended setup today: Argon2id with the argon2-cffi defaults.
         # Tests pass a cheaper Argon2 so the suite stays fast.
         self._password_hash = password_hash or PasswordHash.recommended()
-        # A real hash of a random password nobody knows. When there is no stored hash
-        # to check (unknown email, or a walk-in who has not set a password), we check
-        # against this one instead, so that answer takes as long as a wrong password
-        # for a real account. Otherwise response time would reveal which emails exist.
-        self._dummy_hash = self._password_hash.hash(secrets.token_urlsafe(32))
+        # Made on first use (see _get_dummy_hash), so building a hasher is instant.
+        self._dummy_hash: str | None = None
 
     async def hash(self, password: str) -> str:
         """Return an Argon2 hash of `password`, with a fresh random salt each time."""
@@ -90,7 +87,8 @@ class PasswordHasher:
         That means corrupt data, a bug to fix, so it is not hidden as "wrong password".
         """
         if stored_hash is None:
-            await to_thread.run_sync(self._password_hash.verify, password, self._dummy_hash)
+            dummy_hash = await self._get_dummy_hash()
+            await to_thread.run_sync(self._password_hash.verify, password, dummy_hash)
             return PasswordCheck(valid=False)
 
         # verify_and_update checks the password and, if it matches but the hash was
@@ -100,3 +98,15 @@ class PasswordHasher:
             self._password_hash.verify_and_update, password, stored_hash
         )
         return PasswordCheck(valid=valid, new_hash=new_hash)
+
+    async def _get_dummy_hash(self) -> str:
+        """A real hash of a random password nobody knows, made once and then reused.
+
+        When there is no stored hash to check (unknown email, or a walk-in who has not
+        set a password), `verify` checks against this one instead, so that answer takes
+        as long as a wrong password for a real account. Otherwise response time would
+        reveal which emails have accounts.
+        """
+        if self._dummy_hash is None:
+            self._dummy_hash = await self.hash(secrets.token_urlsafe(32))
+        return self._dummy_hash
