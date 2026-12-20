@@ -1,0 +1,67 @@
+"""Password hashing (ADR 0004).
+
+Argon2 is slow on purpose (tens of milliseconds and many megabytes per hash), so that
+an attacker with a stolen copy of `users` can only test a few guesses per second. That
+same slowness would freeze the whole server if it ran on the event loop: while one
+request hashes, no other request could make progress. So every hash and verify runs
+in a worker thread, and the event loop keeps serving other requests meanwhile.
+"""
+
+import secrets
+from dataclasses import dataclass
+
+from anyio import to_thread
+from pwdlib import PasswordHash
+
+
+@dataclass(frozen=True, slots=True)
+class PasswordCheck:
+    """The result of checking a password against a stored hash."""
+
+    valid: bool
+    # Set only when the password was valid AND the stored hash was made with older or
+    # different settings. The caller should save this new hash in place of the old one.
+    new_hash: str | None = None
+
+
+class PasswordHasher:
+    """Hashes and checks passwords without blocking the event loop.
+
+    Make one per application (it is stored on app.state later), not one per request:
+    creating it computes a hash, which takes as long as a login.
+    """
+
+    def __init__(self, password_hash: PasswordHash | None = None) -> None:
+        # pwdlib's recommended setup today: Argon2id with the argon2-cffi defaults.
+        # Tests pass a cheaper Argon2 so the suite stays fast.
+        self._password_hash = password_hash or PasswordHash.recommended()
+        # A real hash of a random password nobody knows. When there is no stored hash
+        # to check (unknown email, or a walk-in who has not set a password), we check
+        # against this one instead, so that answer takes as long as a wrong password
+        # for a real account. Otherwise response time would reveal which emails exist.
+        self._dummy_hash = self._password_hash.hash(secrets.token_urlsafe(32))
+
+    async def hash(self, password: str) -> str:
+        """Return an Argon2 hash of `password`, with a fresh random salt each time."""
+        return await to_thread.run_sync(self._password_hash.hash, password)
+
+    async def verify(self, password: str, stored_hash: str | None) -> PasswordCheck:
+        """Check `password` against `stored_hash`.
+
+        `stored_hash` may be None (no such user, or no password set yet). The check
+        still does the full Argon2 work and then reports the password as invalid.
+
+        A stored hash that is not a valid hash at all raises pwdlib's UnknownHashError.
+        That means corrupt data, a bug to fix, so it is not hidden as "wrong password".
+        """
+        if stored_hash is None:
+            await to_thread.run_sync(self._password_hash.verify, password, self._dummy_hash)
+            return PasswordCheck(valid=False)
+
+        # verify_and_update checks the password and, if it matches but the hash was
+        # made with other settings (say, we raised the memory cost), also returns a
+        # hash made with today's settings. Old hashes upgrade on the user's next login.
+        valid, new_hash = await to_thread.run_sync(
+            self._password_hash.verify_and_update, password, stored_hash
+        )
+        return PasswordCheck(valid=valid, new_hash=new_hash)
