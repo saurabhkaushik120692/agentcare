@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # safe even if the setting is forgotten. Set it to false for plain-HTTP local runs.
     cookie_secure: bool = True
 
+    # Password given to every demo user the seed script creates (python -m app.seed).
+    # Optional: only the seed script needs it, and the app runs without it.
+    seed_password: SecretStr | None = None
+
     @model_validator(mode="after")
     def _idle_timeout_shorter_than_lifetime(self) -> Self:
         # mode="after": runs once every field is parsed, so it can compare two of them.
