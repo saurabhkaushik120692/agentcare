@@ -3,7 +3,7 @@ name = "agentcare"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "alembic>=1.20.1",
+    "alembic[tz]>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.165.2",
     "jinja2>=3.1.6",
@@ -55,15 +55,16 @@ file_template = "%%(year)d%%(month).2d%%(day).2d_%%(hour).2d%%(minute).2d_%%(rev
 timezone = "UTC"
 
 # After `alembic revision` writes a new migration, format and lint it with Ruff,
-# so generated code already passes pre-commit.
-[[tool.alembic.post_write_hooks]]
-name = "ruff_fix"
-type = "module"
-module = "ruff"
-options = "check --fix REVISION_SCRIPT_FILENAME"
-
+# so generated code already passes pre-commit. Format first: Alembic writes long
+# lines, and `ruff check` would report them (E501) before the formatter wraps them.
 [[tool.alembic.post_write_hooks]]
 name = "ruff_format"
 type = "module"
 module = "ruff"
 options = "format REVISION_SCRIPT_FILENAME"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_fix"
+type = "module"
+module = "ruff"
+options = "check --fix REVISION_SCRIPT_FILENAME"
