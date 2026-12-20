@@ -1,9 +1,7 @@
 """Tests for password hashing."""
 
 import pytest
-from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
-from pwdlib.hashers.argon2 import Argon2Hasher
 
 from app.core.security import (
     PasswordCheck,
@@ -12,13 +10,9 @@ from app.core.security import (
     new_token,
     tokens_match,
 )
+from tests.support.passwords import cheap_argon2
 
 pytestmark = pytest.mark.anyio
-
-
-def cheap_argon2(time_cost: int = 1) -> PasswordHash:
-    """Argon2 with the smallest allowed costs: same algorithm, a fraction of the time."""
-    return PasswordHash((Argon2Hasher(time_cost=time_cost, memory_cost=8, parallelism=1),))
 
 
 @pytest.fixture

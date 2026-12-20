@@ -7,7 +7,15 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.core.errors import AppError, Conflict, ExternalServiceError, NotFound, PermissionDenied
+from app.core.errors import (
+    AppError,
+    Conflict,
+    ExternalServiceError,
+    InvalidCredentials,
+    NotAuthenticated,
+    NotFound,
+    PermissionDenied,
+)
 from app.core.logging_config import RequestIdFilter
 from app.main import create_app
 
@@ -28,6 +36,8 @@ async def app_client() -> AsyncIterator[AsyncClient]:
     @app.get("/test/raise/{name}")
     async def raise_error(name: str) -> None:
         errors: dict[str, AppError] = {
+            "not-authenticated": NotAuthenticated(),
+            "invalid-credentials": InvalidCredentials(),
             "not-found": NotFound("Appointment not found."),
             "permission-denied": PermissionDenied(),
             "conflict": Conflict(),
@@ -53,6 +63,8 @@ async def app_client() -> AsyncIterator[AsyncClient]:
 @pytest.mark.parametrize(
     ("name", "status", "code"),
     [
+        ("not-authenticated", 401, "not_authenticated"),
+        ("invalid-credentials", 401, "invalid_credentials"),
         ("not-found", 404, "not_found"),
         ("permission-denied", 403, "permission_denied"),
         ("conflict", 409, "conflict"),

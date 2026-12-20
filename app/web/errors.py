@@ -17,7 +17,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from app.core.errors import AppError, Conflict, ExternalServiceError, NotFound, PermissionDenied
+from app.core.errors import (
+    AppError,
+    Conflict,
+    ExternalServiceError,
+    InvalidCredentials,
+    NotAuthenticated,
+    NotFound,
+    PermissionDenied,
+)
 from app.core.logging_config import request_id_var
 from app.web.templating import templates
 
@@ -27,6 +35,8 @@ logger = logging.getLogger("app.errors")
 # about HTTP; only this table does. Subclasses we add later inherit their parent's
 # status (see status_for).
 STATUS_BY_ERROR: dict[type[AppError], int] = {
+    NotAuthenticated: 401,
+    InvalidCredentials: 401,
     NotFound: 404,
     PermissionDenied: 403,
     Conflict: 409,

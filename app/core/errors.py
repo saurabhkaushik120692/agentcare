@@ -40,6 +40,28 @@ class NotFound(AppError):  # noqa: N818 (domain name reads better without "Error
     default_message = "We could not find what you were looking for."
 
 
+class NotAuthenticated(AppError):  # noqa: N818
+    """The action needs a signed-in user and there is none (or the session ended)."""
+
+    code = "not_authenticated"
+    default_message = "Please sign in to continue."
+
+
+class InvalidCredentials(AppError):  # noqa: N818
+    """A login attempt failed.
+
+    One message for every reason (unknown email, wrong password, no password set yet,
+    deactivated account), so the page never tells an attacker which emails exist.
+    The real reason goes to the log only.
+
+    Not a subclass of NotAuthenticated on purpose: that one sends browsers to the
+    login page, while this one is shown on the login page itself.
+    """
+
+    code = "invalid_credentials"
+    default_message = "Email or password is incorrect."
+
+
 class PermissionDenied(AppError):  # noqa: N818
     """The user is signed in but their role may not perform this action."""
 

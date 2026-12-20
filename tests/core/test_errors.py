@@ -6,11 +6,20 @@ from app.core.errors import (
     AppError,
     Conflict,
     ExternalServiceError,
+    InvalidCredentials,
+    NotAuthenticated,
     NotFound,
     PermissionDenied,
 )
 
-ALL_ERRORS: list[type[AppError]] = [NotFound, PermissionDenied, Conflict, ExternalServiceError]
+ALL_ERRORS: list[type[AppError]] = [
+    NotAuthenticated,
+    InvalidCredentials,
+    NotFound,
+    PermissionDenied,
+    Conflict,
+    ExternalServiceError,
+]
 
 
 @pytest.mark.parametrize("error_class", ALL_ERRORS)
