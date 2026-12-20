@@ -1,4 +1,4 @@
-"""Password hashing (ADR 0004).
+"""Password hashing and random tokens (ADR 0004).
 
 Argon2 is slow on purpose (tens of milliseconds and many megabytes per hash), so that
 an attacker with a stolen copy of `users` can only test a few guesses per second. That
@@ -7,11 +7,46 @@ request hashes, no other request could make progress. So every hash and verify r
 in a worker thread, and the event loop keeps serving other requests meanwhile.
 """
 
+import hashlib
 import secrets
 from dataclasses import dataclass
 
 from anyio import to_thread
 from pwdlib import PasswordHash
+
+# 32 random bytes = 256 bits: far too many values to ever guess or enumerate.
+TOKEN_BYTES = 32
+
+
+def new_token() -> str:
+    """Return a new random token, safe to put in a cookie, URL or form field.
+
+    Used for session cookies, CSRF tokens and emailed links. `secrets` reads the
+    operating system's cryptographic random source; `random` must never be used here,
+    because its output can be predicted from earlier values.
+    """
+    return secrets.token_urlsafe(TOKEN_BYTES)
+
+
+def hash_token(token: str) -> bytes:
+    """Return the SHA-256 digest (32 bytes) of `token`: the form stored in the database.
+
+    A fast hash is right here, unlike for passwords: a token is already 256 random bits,
+    so there is nothing to guess and slowing down guesses protects nothing. Being fast
+    and deterministic, the same token always gives the same digest, so the database can
+    find the row with an indexed lookup on every request.
+    """
+    return hashlib.sha256(token.encode()).digest()
+
+
+def tokens_match(given: str, expected: str) -> bool:
+    """Compare two tokens in constant time.
+
+    `given == expected` stops at the first differing character, so the time it takes
+    leaks how many leading characters were right. Over many tries an attacker could
+    rebuild a token one character at a time. compare_digest always takes the same time.
+    """
+    return secrets.compare_digest(given.encode(), expected.encode())
 
 
 @dataclass(frozen=True, slots=True)

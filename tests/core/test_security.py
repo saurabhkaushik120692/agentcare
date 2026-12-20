@@ -5,7 +5,13 @@ from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
 from pwdlib.hashers.argon2 import Argon2Hasher
 
-from app.core.security import PasswordCheck, PasswordHasher
+from app.core.security import (
+    PasswordCheck,
+    PasswordHasher,
+    hash_token,
+    new_token,
+    tokens_match,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -86,3 +92,29 @@ def test_default_hasher_is_argon2id() -> None:
     hasher = PasswordHasher()
 
     assert hasher._dummy_hash.startswith("$argon2id$")  # pyright: ignore[reportPrivateUsage]
+
+
+def test_new_token_is_random_and_url_safe() -> None:
+    tokens = {new_token() for _ in range(100)}
+
+    assert len(tokens) == 100
+    # 32 bytes in URL-safe base64 is 43 characters, using only A-Z a-z 0-9 - _
+    assert all(len(token) == 43 for token in tokens)
+    assert all(token.replace("-", "").replace("_", "").isalnum() for token in tokens)
+
+
+def test_hash_token_is_32_bytes_and_repeatable() -> None:
+    # 32 bytes is what the token_hash CHECK constraint in user_sessions requires.
+    token = new_token()
+
+    assert len(hash_token(token)) == 32
+    assert hash_token(token) == hash_token(token)
+    assert hash_token(token) != hash_token(new_token())
+
+
+def test_tokens_match_only_when_equal() -> None:
+    token = new_token()
+
+    assert tokens_match(token, token)
+    assert not tokens_match(token, new_token())
+    assert not tokens_match("", token)
