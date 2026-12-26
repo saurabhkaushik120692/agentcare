@@ -63,6 +63,11 @@ def _check_birth_date(value: date) -> date:
     return value
 
 
+# An email address, checked and tidied. A name for the long form, so that every form
+# with an email field applies exactly the same rules.
+EmailAddress = Annotated[str, Field(max_length=254), AfterValidator(_tidy_email)]
+
+
 class PatientDetails(BaseModel):
     """The registration form, the same for self sign-up and for a walk-in.
 
@@ -79,6 +84,14 @@ class PatientDetails(BaseModel):
     # AfterValidator(f): once the value has the right type, pass it through f. What f
     # returns is stored, and a ValueError it raises becomes that field's message.
     full_name: Annotated[str, Field(max_length=NAME_MAX_LENGTH), AfterValidator(_tidy_name)]
-    email: Annotated[str, Field(max_length=254), AfterValidator(_tidy_email)]
+    email: EmailAddress
     phone: Annotated[str, Field(max_length=40), AfterValidator(_tidy_phone)]
     date_of_birth: Annotated[date, AfterValidator(_check_birth_date)]
+
+
+class EmailCorrection(BaseModel):
+    """The form with which staff correct a mistyped email address."""
+
+    model_config = ConfigDict(frozen=True)
+
+    email: EmailAddress

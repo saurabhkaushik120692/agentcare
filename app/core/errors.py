@@ -93,6 +93,22 @@ class Conflict(AppError):  # noqa: N818
     default_message = "This action conflicts with the current state. Please refresh and try again."
 
 
+class EmailTaken(Conflict):
+    """The email address already belongs to an account.
+
+    Only for staff, who need to know. The public sign-up page never says this.
+    """
+
+    code = "email_taken"
+    default_message = "This email address already belongs to an account."
+
+    def __init__(self, patient_id: int | None = None) -> None:
+        super().__init__()
+        # So the page can link to the existing patient. None if the account is not a
+        # patient's, or was created a moment ago by someone else.
+        self.patient_id = patient_id
+
+
 class ExternalServiceError(AppError):
     """An outside service (email, storage, later the LLM) failed after retries."""
 

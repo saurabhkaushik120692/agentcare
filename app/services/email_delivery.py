@@ -111,7 +111,9 @@ class EmailDeliveryService:
 
     async def _compose(self, row: EmailOutbox) -> OutgoingEmail | None:
         """Write the email, or return None if it should no longer be sent."""
-        user = await self.users.get(row.user_id)
+        # Locked until the new token is saved. If staff correct the email address at this
+        # moment, they wait, and then cancel this link too, not only the older ones.
+        user = await self.users.lock(row.user_id)
         if user is None or not user.is_active:
             return None
 

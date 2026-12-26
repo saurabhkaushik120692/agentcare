@@ -25,5 +25,23 @@ class UserRepository(BaseRepository[User]):
         For "look, then decide, then write": a second request for the same user waits
         here, and then sees what the first one saved.
         """
-        query = select(User).where(func.lower(User.email) == func.lower(email)).with_for_update()
+        query = (
+            select(User)
+            .where(func.lower(User.email) == func.lower(email))
+            .with_for_update()
+            .execution_options(populate_existing=True)  # see lock()
+        )
         return await self.db.scalar(query)
+
+    async def lock(self, user_id: int) -> User | None:
+        """Load a user and lock their row until we commit.
+
+        The user's row is the lock for everything about their account: whoever changes
+        the password, the email or the activation links takes this lock first. One lock,
+        always taken first, also means two requests can never each hold what the other
+        is waiting for (a deadlock).
+
+        populate_existing: if this session loaded the user earlier, overwrite those old
+        values with what is in the database now that the lock is ours.
+        """
+        return await self.db.get(User, user_id, with_for_update=True, populate_existing=True)

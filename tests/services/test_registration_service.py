@@ -9,7 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.context import RequestContext
-from app.core.errors import InvalidCredentials, InvalidLink, WeakPassword
+from app.core.errors import (
+    InvalidCredentials,
+    InvalidLink,
+    WeakPassword,
+)
 from app.core.security import PasswordHasher, hash_token, new_token
 from app.models import (
     AuditAction,
