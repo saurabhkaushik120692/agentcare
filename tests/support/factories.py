@@ -6,11 +6,12 @@ and doesn't break when an unrelated required column is added later.
 
 import hashlib
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from app.models import (
     EmailKind,
     EmailOutbox,
+    PatientProfile,
     Role,
     TokenPurpose,
     User,
@@ -59,3 +60,8 @@ def make_token(user: User, **overrides: object) -> UserToken:
 def make_email(user: User, **overrides: object) -> EmailOutbox:
     fields: dict[str, object] = {"user": user, "kind": EmailKind.ACTIVATION, **overrides}
     return EmailOutbox(**fields)
+
+
+def make_profile(user: User, **overrides: object) -> PatientProfile:
+    fields: dict[str, object] = {"user": user, "date_of_birth": date(1990, 1, 31), **overrides}
+    return PatientProfile(**fields)
