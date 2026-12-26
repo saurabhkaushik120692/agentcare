@@ -3,6 +3,7 @@ name = "agentcare"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "aiosmtplib>=5.1.5",
     "alembic[tz]>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.165.2",
@@ -16,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "aiosmtpd>=1.4.6",
     "anyio>=4.16.0",
     "httpx>=0.29.0",
     "pre-commit>=4.7.0",

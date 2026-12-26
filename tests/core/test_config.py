@@ -39,6 +39,7 @@ def test_defaults_when_nothing_is_set() -> None:
     assert settings.session_lifetime == timedelta(hours=12)
     assert settings.session_idle_timeout == timedelta(minutes=30)
     assert settings.cookie_secure is True
+    assert settings.smtp_security == "starttls"
 
 
 def test_reads_prefixed_environment_variable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -150,3 +151,19 @@ def test_secure_cookies_can_be_turned_off_for_local_http(monkeypatch: pytest.Mon
     monkeypatch.setenv("AGENTCARE_COOKIE_SECURE", "false")
 
     assert load_settings().cookie_secure is False
+
+
+def test_smtp_username_without_password_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENTCARE_SMTP_USERNAME", "mailer")
+
+    with pytest.raises(ValidationError, match="or neither"):
+        load_settings()
+
+
+def test_smtp_password_is_never_sent_unencrypted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENTCARE_SMTP_USERNAME", "mailer")
+    monkeypatch.setenv("AGENTCARE_SMTP_PASSWORD", "secret")
+    monkeypatch.setenv("AGENTCARE_SMTP_SECURITY", "none")
+
+    with pytest.raises(ValidationError, match="must be starttls or tls"):
+        load_settings()
