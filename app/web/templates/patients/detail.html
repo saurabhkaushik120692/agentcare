@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field %}
+{% from "patients/_status.html" import existing_patient_link, status_badge %}
+
+{% block title %}{{ patient.full_name }} | AgentCare{% endblock %}
+
+{% block content %}
+{% if notice %}
+<div class="alert alert-success" role="status">{{ notice }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
+
+<div class="d-flex align-items-center gap-3 mb-3">
+  <h1 class="h3 m-0">{{ patient.full_name }}</h1>
+  {{ status_badge(patient.status) }}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h5">Details</h2>
+        <dl class="row m-0">
+          <dt class="col-sm-4">Date of birth</dt>
+          <dd class="col-sm-8">{{ patient.date_of_birth.strftime("%d %b %Y") }}</dd>
+          <dt class="col-sm-4">Phone</dt>
+          <dd class="col-sm-8">{{ patient.phone or "None" }}</dd>
+          <dt class="col-sm-4">Email</dt>
+          <dd class="col-sm-8 text-break">{{ patient.email }}</dd>
+          <dt class="col-sm-4">Registered</dt>
+          <dd class="col-sm-8">
+            {{ "At the front desk" if patient.registered_by_staff else "By the patient" }}
+          </dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  {% if patient.status == "not_activated" %}
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h5">Account activation</h2>
+        <p>The patient can't sign in until they open the emailed link and choose a password.</p>
+
+        {% set email = patient.activation_email %}
+        <p data-testid="email-status">
+          {% if not email %}
+          No link has been sent yet.
+          {% elif email.status == "sent" %}
+          Link sent {{ email.sent_at|time_ago }}. It works for 72 hours.
+          {% elif email.status == "failed" %}
+          <span class="text-danger">The email could not be sent.</span>
+          Check the address, then resend the link.
+          {% elif email.has_failed_before %}
+          <span class="text-danger">The email has not gone out yet.</span>
+          We keep trying (requested {{ email.requested_at|time_ago }}).
+          {% else %}
+          The email is on its way. Reload this page in a few seconds.
+          {% endif %}
+        </p>
+        <form method="post" action="/patients/{{ patient.id }}/resend">
+          <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+          <button type="submit" class="btn btn-outline-primary">Resend link</button>
+        </form>
+
+        <hr>
+        <h3 class="h6">Wrong email address?</h3>
+        {{ existing_patient_link(existing_patient_id) }}
+        <form method="post" action="/patients/{{ patient.id }}/email" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+          {{ field("email", "Correct email", values or {}, errors or {}, type="email",
+                   autocomplete="off") }}
+          {{ field("email_again", "Correct email again", values or {}, errors or {}, type="email",
+                   autocomplete="off", hint="Links sent to the old address stop working.") }}
+          <button type="submit" class="btn btn-outline-primary">Correct email</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

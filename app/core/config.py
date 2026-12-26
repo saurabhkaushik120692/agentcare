@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # make us email a link that leads to their site.
     public_base_url: HttpUrl = HttpUrl("http://localhost:8000")
 
+    # The country of phone numbers typed without a country code, as a two-letter code.
+    default_phone_region: str = Field(default="IN", pattern="^[A-Z]{2}$")
+
     # Outgoing email over SMTP (ADR 0009). The defaults reach a local Mailpit, except
     # that encryption is on unless turned off, for the same reason as cookie_secure.
     smtp_host: str = "localhost"

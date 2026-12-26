@@ -13,28 +13,22 @@ from fastapi.responses import RedirectResponse, Response
 
 from app.core.config import Settings
 from app.core.errors import InvalidCredentials
-from app.core.security import new_token, tokens_match
+from app.core.security import new_token
 from app.services.auth import AuthService, ClientInfo
 from app.web.deps import AppSettings, MaybeSession, get_auth_service, verify_csrf
+from app.web.forms import FORM_EXPIRED, FormCsrf
 from app.web.templating import templates
 
 router = APIRouter(tags=["auth"])
 
 Auth = Annotated[AuthService, Depends(get_auth_service)]
 
-# Double-submit cookie for the login form: there is no session yet to hold a CSRF
-# token, so GET /login puts the same random value in this cookie and in the form,
-# and POST /login checks they match. Another site can make the browser submit our
-# form, but it can neither read nor set our cookie, so it cannot make them match.
-LOGIN_CSRF_COOKIE = "agentcare_login_csrf"
-LOGIN_CSRF_MAX_AGE = 60 * 60  # an hour to fill in the form
+LOGIN_CSRF = FormCsrf(cookie="agentcare_login_csrf", path="/login")
 
 # Generous limits that no real email or password reaches. They stop someone sending
 # megabytes as a "password", which Argon2 would then spend real work hashing.
 EMAIL_MAX_LENGTH = 254
 PASSWORD_MAX_LENGTH = 1024
-
-FORM_EXPIRED = "Your form has expired. Please try again."
 
 
 def safe_next(target: str | None) -> str:
@@ -72,6 +66,7 @@ def render_login(
     next_url: str,
     email: str = "",
     error: str | None = None,
+    notice: str | None = None,
     status_code: int = 200,
 ) -> Response:
     """Render the login form with a fresh login-CSRF token in the form and the cookie."""
@@ -79,29 +74,35 @@ def render_login(
     response = templates.TemplateResponse(
         request,
         "auth/login.html",
-        {"csrf_token": csrf, "next": next_url, "email": email, "error": error, "current": None},
+        {
+            "csrf_token": csrf,
+            "next": next_url,
+            "email": email,
+            "error": error,
+            "notice": notice,
+            "current": None,
+        },
         status_code=status_code,
     )
-    response.set_cookie(
-        LOGIN_CSRF_COOKIE,
-        csrf,
-        max_age=LOGIN_CSRF_MAX_AGE,
-        path="/login",
-        httponly=True,
-        secure=settings.cookie_secure,
-        samesite="lax",
-    )
+    LOGIN_CSRF.set_cookie(response, csrf, settings)
     return response
 
 
 @router.get("/login")
 async def login_page(
-    request: Request, settings: AppSettings, current: MaybeSession, next: str = "/"
+    request: Request,
+    settings: AppSettings,
+    current: MaybeSession,
+    next: str = "/",
+    activated: bool = False,
 ) -> Response:
     if current is not None:
         # Already signed in: no reason to show the form.
         return RedirectResponse(safe_next(next), status_code=303)
-    return render_login(request, settings, next_url=safe_next(next))
+    # Set by the activation page. Someone could add it to the address by hand; all they
+    # would get is this sentence.
+    notice = "Your password is saved. You can sign in now." if activated else None
+    return render_login(request, settings, next_url=safe_next(next), notice=notice)
 
 
 @router.post("/login")
@@ -115,8 +116,7 @@ async def login(
     next: Annotated[str, Form()] = "/",
 ) -> Response:
     next_url = safe_next(next)
-    cookie_token = request.cookies.get(LOGIN_CSRF_COOKIE, "")
-    if not cookie_token or not tokens_match(csrf_token, cookie_token):
+    if not LOGIN_CSRF.matches(request, csrf_token):
         return render_login(
             request, settings, next_url=next_url, email=email, error=FORM_EXPIRED, status_code=400
         )
@@ -143,7 +143,7 @@ async def login(
         secure=settings.cookie_secure,
         samesite="lax",
     )
-    response.delete_cookie(LOGIN_CSRF_COOKIE, path="/login")
+    LOGIN_CSRF.delete_cookie(response)
     return response
 
 

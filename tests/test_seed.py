@@ -2,12 +2,12 @@
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.security import PasswordCheck, PasswordHasher
-from app.models import Role, User
+from app.models import PatientProfile, Role, User
 from app.seed import DEMO_USERS, SeedError, seed_password, seed_users
 from tests.support.passwords import cheap_argon2
 
@@ -70,3 +70,18 @@ async def test_running_the_seed_again_changes_nothing(db_session: AsyncSession) 
     assert created == []
     hashes_after = {u.email: u.password_hash for u in await db_session.scalars(select(User))}
     assert hashes_after == hashes_before
+
+
+@pytest.mark.anyio
+async def test_seed_gives_only_the_patient_a_profile(db_session: AsyncSession) -> None:
+    hasher = PasswordHasher(cheap_argon2())
+    await seed_users(db_session, hasher, PASSWORD)
+    query = select(User.email).join(PatientProfile, PatientProfile.user_id == User.id)
+
+    assert list(await db_session.scalars(query)) == ["patient@example.com"]
+
+    # A database seeded before profiles existed gets the missing one on the next run.
+    await db_session.execute(delete(PatientProfile))
+    await seed_users(db_session, hasher, PASSWORD)
+
+    assert list(await db_session.scalars(query)) == ["patient@example.com"]

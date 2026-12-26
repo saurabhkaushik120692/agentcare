@@ -1,0 +1,27 @@
+{% extends "_card.html" %}
+{% from "_fields.html" import field %}
+{% from "patients/_status.html" import existing_patient_link %}
+
+{% block title %}Register new patient | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4 mb-3">Register new patient</h1>
+<p class="text-muted">
+  <a href="/patients">Search first</a>, in case the patient is registered already.
+</p>
+
+{{ existing_patient_link(existing_patient_id) }}
+
+{# autocomplete="off": the browser must not suggest the previous patient's details. #}
+<form method="post" action="/patients/new" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+  {{ field("full_name", "Full name", values, errors, autocomplete="off") }}
+  {{ field("email", "Email", values, errors, type="email", autocomplete="off") }}
+  {{ field("email_again", "Email again", values, errors, type="email", autocomplete="off",
+           hint="The link to the account goes to this address, so check it with the patient.") }}
+  {{ field("phone", "Phone number", values, errors, type="tel", autocomplete="off",
+           hint="Add the country code if it is not an Indian number.") }}
+  {{ field("date_of_birth", "Date of birth", values, errors, type="date", autocomplete="off") }}
+  <button type="submit" class="btn btn-primary w-100">Register patient</button>
+</form>
+{% endblock %}

@@ -62,6 +62,23 @@ class InvalidCredentials(AppError):  # noqa: N818
     default_message = "Email or password is incorrect."
 
 
+class InvalidLink(AppError):  # noqa: N818
+    """An emailed link can't be used: unknown, expired, already used or cancelled.
+
+    One message for every reason, so trying out tokens teaches an attacker nothing.
+    """
+
+    code = "invalid_link"
+    default_message = "This link is no longer valid."
+
+
+class WeakPassword(AppError):  # noqa: N818
+    """The chosen password breaks our rules. The message says which one."""
+
+    code = "weak_password"
+    default_message = "Choose a different password."
+
+
 class PermissionDenied(AppError):  # noqa: N818
     """The user is signed in but their role may not perform this action."""
 
@@ -74,6 +91,22 @@ class Conflict(AppError):  # noqa: N818
 
     code = "conflict"
     default_message = "This action conflicts with the current state. Please refresh and try again."
+
+
+class EmailTaken(Conflict):
+    """The email address already belongs to an account.
+
+    Only for staff, who need to know. The public sign-up page never says this.
+    """
+
+    code = "email_taken"
+    default_message = "This email address already belongs to an account."
+
+    def __init__(self, patient_id: int | None = None) -> None:
+        super().__init__()
+        # So the page can link to the existing patient. None if the account is not a
+        # patient's, or was created a moment ago by someone else.
+        self.patient_id = patient_id
 
 
 class ExternalServiceError(AppError):

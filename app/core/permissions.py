@@ -15,11 +15,13 @@ class Perm(StrEnum):
     SUBMIT_CARE_REQUEST = "submit_care_request"
     # Staff: work the queue of everyone's care requests (triage, booking, documents).
     MANAGE_CARE_REQUESTS = "manage_care_requests"
+    # Staff: register walk-in patients, resend their link, correct their email.
+    REGISTER_PATIENTS = "register_patients"
     # Admin: create staff, doctor and admin accounts; deactivate users.
     MANAGE_USERS = "manage_users"
 
 
-_STAFF_PERMS = frozenset({Perm.MANAGE_CARE_REQUESTS})
+_STAFF_PERMS = frozenset({Perm.MANAGE_CARE_REQUESTS, Perm.REGISTER_PATIENTS})
 
 # frozenset: an immutable set, so no code can add a permission to a role at run time.
 ROLE_PERMS: dict[Role, frozenset[Perm]] = {

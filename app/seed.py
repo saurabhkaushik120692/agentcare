@@ -12,6 +12,7 @@ no email the app sends to them can reach a real person.
 
 import asyncio
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,8 +20,8 @@ from app.core.config import Settings, get_settings
 from app.core.logging_config import configure_logging
 from app.core.security import PasswordHasher
 from app.db.engine import make_engine, make_session_factory
-from app.models import Role, User
-from app.repositories import UserRepository
+from app.models import PatientProfile, Role, User
+from app.repositories import PatientProfileRepository, UserRepository
 
 MIN_SEED_PASSWORD_LENGTH = 12
 
@@ -30,13 +31,14 @@ class DemoUser:
     email: str
     full_name: str
     role: Role
+    date_of_birth: date | None = None  # patients only
 
 
 DEMO_USERS = (
     DemoUser("admin@example.com", "Avery Admin", Role.ADMIN),
     DemoUser("staff@example.com", "Sam Staff", Role.STAFF),
     DemoUser("doctor@example.com", "Dana Doctor", Role.DOCTOR),
-    DemoUser("patient@example.com", "Pat Patient", Role.PATIENT),
+    DemoUser("patient@example.com", "Pat Patient", Role.PATIENT, date(1985, 4, 12)),
 )
 
 
@@ -63,22 +65,26 @@ async def seed_users(db: AsyncSession, hasher: PasswordHasher, password: str) ->
     """Create the demo users that don't exist yet. Return the emails created.
 
     An existing user is not touched, not even their password, so re-running the seed
-    never undoes changes you made by hand.
+    never undoes changes you made by hand. The one thing it adds to an existing patient
+    is a missing profile, for databases seeded before profiles existed.
     """
     users = UserRepository(db)
+    profiles = PatientProfileRepository(db)
     created: list[str] = []
     for demo in DEMO_USERS:
-        if await users.get_by_email(demo.email) is not None:
-            continue
-        users.add(
-            User(
+        user = await users.get_by_email(demo.email)
+        if user is None:
+            user = User(
                 email=demo.email,
                 full_name=demo.full_name,
                 role=demo.role,
                 password_hash=await hasher.hash(password),
             )
-        )
-        created.append(demo.email)
+            users.add(user)
+            await db.flush()  # INSERT now, so user.id is known below
+            created.append(demo.email)
+        if demo.date_of_birth is not None and await profiles.get_by_user_id(user.id) is None:
+            profiles.add(PatientProfile(user_id=user.id, date_of_birth=demo.date_of_birth))
     await db.commit()
     return created
 

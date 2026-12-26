@@ -118,6 +118,10 @@ def login_redirect(request: Request) -> Response:
 
     303 See Other: the browser follows it with a GET, even if this was a POST.
     """
+    if request.method != "GET":
+        # A form was sent after the session ended. Its address may only accept POST, so
+        # going back there after signing in could show an error. Go to the home page.
+        return RedirectResponse("/login", status_code=303)
     target = request.url.path
     if request.url.query:
         target += "?" + request.url.query

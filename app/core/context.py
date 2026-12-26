@@ -8,6 +8,7 @@ hand, so the same service code works with or without an HTTP request.
 
 from dataclasses import dataclass
 
+from app.core.errors import PermissionDenied
 from app.core.permissions import Perm, has_perm
 from app.models import Role
 
@@ -30,3 +31,14 @@ class RequestContext:
     # Ties a service's log lines and audit events to the request that caused them.
     # None outside HTTP requests, e.g. in a background job.
     request_id: str | None = None
+
+    def require(self, perm: Perm) -> Actor:
+        """Return the actor if they have `perm`, otherwise raise PermissionDenied.
+
+        The routes check permissions too (require_perm in app/web/deps.py). Checking in
+        the service as well protects callers that have no route, such as the agents in
+        phase 2.
+        """
+        if self.actor is None or not self.actor.can(perm):
+            raise PermissionDenied()
+        return self.actor

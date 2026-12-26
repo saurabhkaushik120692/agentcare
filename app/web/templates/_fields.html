@@ -1,0 +1,22 @@
+{# A macro is a function that returns HTML. Use it from another template:
+
+     {% from "_fields.html" import field %}
+     {{ field("email", "Email", values, errors, type="email") }}
+
+   `values` holds what was typed before and `errors` the messages, both by field name.
+   Extra keyword arguments (autocomplete="tel") become attributes of the <input>. #}
+{% macro field(name, label, values, errors, type="text", hint=None) %}
+<div class="mb-3">
+  <label for="{{ name }}" class="form-label">{{ label }}</label>
+  <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ values.get(name, '') }}"
+         class="form-control{% if errors.get(name) %} is-invalid{% endif %}"
+         {# Links the input to the text below it, for screen readers. #}
+         {% if errors.get(name) or hint %}aria-describedby="{{ name }}-help"{% endif %}
+         {{ kwargs|xmlattr }} required>
+  {% if errors.get(name) %}
+  <div class="invalid-feedback" id="{{ name }}-help">{{ errors[name] }}</div>
+  {% elif hint %}
+  <div class="form-text" id="{{ name }}-help">{{ hint }}</div>
+  {% endif %}
+</div>
+{% endmacro %}
