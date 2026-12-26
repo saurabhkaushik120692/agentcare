@@ -4,7 +4,7 @@ from datetime import timedelta
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, HttpUrl, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AppEnv = Literal["dev", "test", "prod"]
@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     # Secure cookies are only sent over HTTPS. True unless turned off, so production is
     # safe even if the setting is forgotten. Set it to false for plain-HTTP local runs.
     cookie_secure: bool = True
+
+    # Where people reach this site. Links in emails start with it. It is a setting, and
+    # not taken from the request, because the Host header can be faked: an attacker could
+    # make us email a link that leads to their site.
+    public_base_url: HttpUrl = HttpUrl("http://localhost:8000")
 
     # Outgoing email over SMTP (ADR 0009). The defaults reach a local Mailpit, except
     # that encryption is on unless turned off, for the same reason as cookie_secure.

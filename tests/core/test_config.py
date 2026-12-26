@@ -167,3 +167,10 @@ def test_smtp_password_is_never_sent_unencrypted(monkeypatch: pytest.MonkeyPatch
 
     with pytest.raises(ValidationError, match="must be starttls or tls"):
         load_settings()
+
+
+def test_public_base_url_must_be_a_web_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENTCARE_PUBLIC_BASE_URL", "agentcare.example.com")
+
+    with pytest.raises(ValidationError):
+        load_settings()

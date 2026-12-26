@@ -3,5 +3,6 @@
 from app.repositories.email_outbox import EmailOutboxRepository
 from app.repositories.user import UserRepository
 from app.repositories.user_session import SessionRepository
+from app.repositories.user_token import UserTokenRepository
 
-__all__ = ["EmailOutboxRepository", "SessionRepository", "UserRepository"]
+__all__ = ["EmailOutboxRepository", "SessionRepository", "UserRepository", "UserTokenRepository"]
