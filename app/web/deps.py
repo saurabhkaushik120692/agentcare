@@ -20,6 +20,7 @@ from app.core.permissions import Perm, has_perm
 from app.core.security import PasswordHasher, tokens_match
 from app.schemas.auth import CurrentSession
 from app.services.auth import AuthService
+from app.services.patients import PatientService
 from app.services.registration import RegistrationService
 
 # The form field (and, for fetch()/HTMX calls, the header) carrying the CSRF token.
@@ -95,6 +96,12 @@ def get_registration_service(
     hasher: Annotated[PasswordHasher, Depends(get_password_hasher)],
 ) -> RegistrationService:
     return RegistrationService(db, ctx, hasher)
+
+
+def get_patient_service(
+    db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)]
+) -> PatientService:
+    return PatientService(db, ctx)
 
 
 def require_user(current: MaybeSession) -> CurrentSession:

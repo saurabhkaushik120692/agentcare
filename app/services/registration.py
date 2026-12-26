@@ -11,13 +11,12 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.context import Actor, RequestContext
+from app.core.context import RequestContext
 from app.core.errors import (
     Conflict,
     EmailTaken,
     InvalidLink,
     NotFound,
-    PermissionDenied,
     WeakPassword,
 )
 from app.core.permissions import Perm
@@ -182,7 +181,7 @@ class RegistrationService:
 
         Raises EmailTaken if the address already has an account.
         """
-        actor = self._require_staff()
+        actor = self.ctx.require(Perm.REGISTER_PATIENTS)
         existing = await self.users.get_by_email(details.email)
         if existing is not None:
             raise await self._email_taken(existing)
@@ -200,7 +199,7 @@ class RegistrationService:
 
     async def resend_activation(self, patient_id: int) -> None:
         """Send a patient who has not activated their account a new link."""
-        self._require_staff()
+        self.ctx.require(Perm.REGISTER_PATIENTS)
         user = await self._lock_patient_to_activate(patient_id)
         if not await self._queue_email(user, EmailKind.ACTIVATION):
             minutes = int(EMAIL_COOLDOWN.total_seconds() // 60)
@@ -217,7 +216,7 @@ class RegistrationService:
         `email` must come from a checked form (EmailCorrection). Only before activation:
         afterwards the patient signs in with this address, so it is theirs to change.
         """
-        self._require_staff()
+        self.ctx.require(Perm.REGISTER_PATIENTS)
         user = await self._lock_patient_to_activate(patient_id)
         if email.casefold() == user.email.casefold():
             raise Conflict("This is already the patient's email address.")
@@ -242,17 +241,6 @@ class RegistrationService:
         )
         await self.db.commit()
         logger.info("patient email corrected", extra={"user_id": user.id})
-
-    def _require_staff(self) -> Actor:
-        """The signed-in user, if they may register patients.
-
-        The routes check this too. Checking here as well protects callers that have no
-        route, such as the agents in phase 2.
-        """
-        actor = self.ctx.actor
-        if actor is None or not actor.can(Perm.REGISTER_PATIENTS):
-            raise PermissionDenied()
-        return actor
 
     async def _lock_patient_to_activate(self, patient_id: int) -> User:
         profile = await self.profiles.get(patient_id)

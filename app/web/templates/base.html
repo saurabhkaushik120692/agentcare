@@ -10,7 +10,13 @@
 <body class="bg-light">
   <nav class="navbar bg-white border-bottom mb-4">
     <div class="container">
-      <a class="navbar-brand" href="/">AgentCare</a>
+      <div class="d-flex align-items-center gap-3">
+        <a class="navbar-brand m-0" href="/">AgentCare</a>
+        {# Hiding the link is a courtesy. The route itself checks the permission. #}
+        {% if current and current.can(Perm.REGISTER_PATIENTS) %}
+        <a class="nav-link" href="/patients">Patients</a>
+        {% endif %}
+      </div>
       {# `current` is the signed-in user's CurrentSession, passed by each page's route. #}
       {% if current %}
       <div class="d-flex align-items-center gap-3">

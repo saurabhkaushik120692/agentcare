@@ -4,7 +4,7 @@ from datetime import datetime
 
 from sqlalchemy import func, select
 
-from app.models import EmailOutbox, EmailStatus
+from app.models import EmailKind, EmailOutbox, EmailStatus
 from app.repositories.base import BaseRepository
 
 
@@ -38,3 +38,13 @@ class EmailOutboxRepository(BaseRepository[EmailOutbox]):
         return await self.db.scalar(
             select(func.max(EmailOutbox.created_at)).where(EmailOutbox.user_id == user_id)
         )
+
+    async def latest(self, user_id: int, kind: EmailKind) -> EmailOutbox | None:
+        """The newest email of this kind for this user, sent or not."""
+        query = (
+            select(EmailOutbox)
+            .where(EmailOutbox.user_id == user_id, EmailOutbox.kind == kind)
+            .order_by(EmailOutbox.id.desc())
+            .limit(1)
+        )
+        return await self.db.scalar(query)
