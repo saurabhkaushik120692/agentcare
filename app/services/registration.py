@@ -6,7 +6,7 @@ with someone else's email address gains nothing.
 """
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,10 +17,9 @@ from app.core.errors import (
     EmailTaken,
     InvalidLink,
     NotFound,
-    WeakPassword,
 )
 from app.core.permissions import Perm
-from app.core.security import PasswordHasher, hash_token
+from app.core.security import PasswordHasher
 from app.models import (
     AuditAction,
     EmailKind,
@@ -38,30 +37,14 @@ from app.repositories import (
 )
 from app.schemas.registration import PatientDetails
 from app.services import audit
+from app.services.accounts import (
+    EMAIL_COOLDOWN,
+    check_new_password,
+    lock_user_for_link,
+    queue_email,
+)
 
 logger = logging.getLogger(__name__)
-
-# At most one email per person in this time. Otherwise anyone could use our form to fill
-# a stranger's inbox.
-EMAIL_COOLDOWN = timedelta(minutes=5)
-
-# NIST SP 800-63B asks for at least 15 characters when a password is the only thing
-# protecting an account, and advises against rules like "one capital and one symbol".
-PASSWORD_MIN_LENGTH = 15
-PASSWORD_MAX_LENGTH = 1024
-
-
-def check_new_password(password: str, user: User) -> None:
-    """Raise WeakPassword, with a reason to show, if `user` may not use this password."""
-    if len(password) < PASSWORD_MIN_LENGTH:
-        raise WeakPassword(
-            f"Use at least {PASSWORD_MIN_LENGTH} characters. A few unrelated words work well."
-        )
-    if len(password) > PASSWORD_MAX_LENGTH:
-        raise WeakPassword(f"Use at most {PASSWORD_MAX_LENGTH} characters.")
-    # casefold() is lower() for comparing: it also handles letters such as the German ß.
-    if password.casefold() in {user.email.casefold(), user.full_name.casefold()}:
-        raise WeakPassword("Don't use your name or email address as your password.")
 
 
 class RegistrationService:
@@ -98,16 +81,16 @@ class RegistrationService:
             user = (await self._create_patient(details)).user
             audit.record(self.db, self.ctx, AuditAction.PATIENT_SELF_REGISTERED, user)
             outcome = "created"
-            await self._queue_email(user, EmailKind.ACTIVATION)
+            await queue_email(self.db, user, EmailKind.ACTIVATION)
         elif not user.is_active:
             outcome = "inactive_account"
         elif user.password_hash is not None:
             outcome = "already_registered"
-            await self._queue_email(user, EmailKind.ALREADY_REGISTERED)
+            await queue_email(self.db, user, EmailKind.ALREADY_REGISTERED)
         else:
             outcome = "not_activated_yet"
             await self._update_own_details(user, details)
-            await self._queue_email(user, EmailKind.ACTIVATION)
+            await queue_email(self.db, user, EmailKind.ACTIVATION)
         await self.db.commit()
         logger.info("patient sign-up", extra={"outcome": outcome, "user_id": user.id})
 
@@ -157,19 +140,9 @@ class RegistrationService:
 
     async def _user_for_link(self, token: str) -> User | None:
         """The user this activation link may activate, locked, or None."""
-        lookup = (hash_token(token), TokenPurpose.ACTIVATION, datetime.now(UTC))
-        row = await self.tokens.get_valid(*lookup)
-        if row is None:
-            return None
-        user = await self.users.lock(row.user_id)
-        # Look again. We may have waited for the lock while another request used this
-        # link (a double click) or cancelled it (staff corrected the email).
-        if await self.tokens.get_valid(*lookup) is None:
-            return None
+        user = await lock_user_for_link(self.db, token, TokenPurpose.ACTIVATION)
         # An activation link must never change the password of an account that has one.
-        if user is None or not user.is_active or user.password_hash is not None:
-            return None
-        return user
+        return user if user is not None and user.password_hash is None else None
 
     # --- By staff ---
 
@@ -192,7 +165,7 @@ class RegistrationService:
             await self.db.rollback()
             raise EmailTaken() from exc
         audit.record(self.db, self.ctx, AuditAction.PATIENT_REGISTERED_BY_STAFF, profile.user)
-        await self._queue_email(profile.user, EmailKind.ACTIVATION)
+        await queue_email(self.db, profile.user, EmailKind.ACTIVATION)
         await self.db.commit()
         logger.info("walk-in registered", extra={"user_id": profile.user_id})
         return profile.id
@@ -201,7 +174,7 @@ class RegistrationService:
         """Send a patient who has not activated their account a new link."""
         self.ctx.require(Perm.REGISTER_PATIENTS)
         user = await self._lock_patient_to_activate(patient_id)
-        if not await self._queue_email(user, EmailKind.ACTIVATION):
+        if not await queue_email(self.db, user, EmailKind.ACTIVATION):
             minutes = int(EMAIL_COOLDOWN.total_seconds() // 60)
             raise Conflict(
                 f"An email was sent less than {minutes} minutes ago. Please wait before resending."
@@ -213,7 +186,7 @@ class RegistrationService:
     async def correct_email(self, patient_id: int, email: str) -> None:
         """Fix a mistyped address, cancel the links sent to it, and send a new one.
 
-        `email` must come from a checked form (EmailCorrection). Only before activation:
+        `email` must come from a checked form (EmailForm). Only before activation:
         afterwards the patient signs in with this address, so it is theirs to change.
         """
         self.ctx.require(Perm.REGISTER_PATIENTS)
@@ -277,15 +250,3 @@ class RegistrationService:
         self.profiles.add(profile)  # adds its user too
         await self.db.flush()  # INSERT now, so both have an id
         return profile
-
-    async def _queue_email(self, user: User, kind: EmailKind) -> bool:
-        """Put an email in the outbox, unless this person was sent one just now.
-
-        Call it with the user row locked or new. Otherwise two requests at the same
-        moment could both see "nothing sent lately".
-        """
-        last = await self.outbox.last_created_at(user.id)
-        if last is not None and datetime.now(UTC) - last < EMAIL_COOLDOWN:
-            return False
-        self.outbox.add(EmailOutbox(user_id=user.id, kind=kind))
-        return True

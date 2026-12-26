@@ -19,6 +19,7 @@ Accepted ADRs are not edited. If a decision changes, a new ADR supersedes the ol
 | [0010](0010-testing-and-tooling.md) | Testing and tooling | Accepted |
 | [0011](0011-login-session-details.md) | Login, session and CSRF details (refines 0004) | Accepted |
 | [0012](0012-registration-activation-email-outbox.md) | Registration, activation links and the email outbox (refines 0004, 0005, 0008) | Accepted |
+| [0013](0013-password-reset.md) | Password reset (refines 0012) | Accepted |
 
 ## Template
 

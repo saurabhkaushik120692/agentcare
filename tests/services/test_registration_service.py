@@ -27,11 +27,12 @@ from app.models import (
 )
 from app.repositories import UserRepository
 from app.schemas.registration import PatientDetails
+from app.services.accounts import EMAIL_COOLDOWN
 from app.services.auth import AuthService, ClientInfo
 from app.services.email_delivery import EmailDeliveryService
-from app.services.registration import EMAIL_COOLDOWN, RegistrationService
+from app.services.registration import RegistrationService
 from tests.support.email import FakeEmailSender
-from tests.support.factories import make_profile, make_token, make_user
+from tests.support.factories import make_email, make_profile, make_token, make_user
 from tests.support.passwords import cheap_argon2
 
 pytestmark = pytest.mark.anyio
@@ -167,6 +168,18 @@ async def test_repeated_sign_ups_do_not_flood_the_inbox(
         await service.sign_up(DETAILS)
 
     assert await queued(db_session) == [EmailKind.ACTIVATION]
+
+
+async def test_one_kind_of_email_does_not_hold_back_another(
+    db_session: AsyncSession, service: RegistrationService
+) -> None:
+    owner = make_user(password_hash="a-hash")
+    db_session.add(make_email(owner, kind=EmailKind.PASSWORD_RESET))
+    await db_session.commit()
+
+    await service.sign_up(DETAILS)
+
+    assert await queued(db_session) == [EmailKind.PASSWORD_RESET, EmailKind.ALREADY_REGISTERED]
 
 
 async def test_two_sign_ups_at_the_same_moment_make_one_account(

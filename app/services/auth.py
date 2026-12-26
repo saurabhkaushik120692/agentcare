@@ -48,7 +48,16 @@ class AuthService:
         user = await self.users.get_by_email(email.strip())
         # Always run the slow password check, even with no user or no password, so
         # every failure takes the same time (see PasswordHasher.verify).
-        check = await self.hasher.verify(password, user.password_hash if user else None)
+        checked_hash = user.password_hash if user else None
+        check = await self.hasher.verify(password, checked_hash)
+
+        if user is not None and check.valid:
+            # The check takes a while, and the password may have been reset meanwhile. That
+            # reset ended every session, so the old password must not start a new one now.
+            # Lock the user, so that nothing changes from here on, and look again.
+            user = await self.users.lock(user.id)
+            if user is not None and user.password_hash != checked_hash:
+                check = await self.hasher.verify(password, user.password_hash)
 
         failure = self._failure_reason(user, check.valid)
         # `or user is None` adds nothing at run time (that case has a reason already);

@@ -20,6 +20,7 @@ class AuditAction(StrEnum):
     ACTIVATION_EMAIL_RESENT = "activation_email_resent"
     PATIENT_EMAIL_CORRECTED = "patient_email_corrected"
     ACCOUNT_ACTIVATED = "account_activated"
+    PASSWORD_RESET = "password_reset"
 
 
 class AuditEvent(Base):

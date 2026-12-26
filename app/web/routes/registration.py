@@ -10,9 +10,10 @@ from app.core.config import Settings
 from app.core.errors import InvalidLink, WeakPassword
 from app.core.security import new_token
 from app.schemas.registration import PatientDetails
-from app.services.registration import PASSWORD_MIN_LENGTH, RegistrationService
+from app.services.accounts import PASSWORD_MIN_LENGTH
+from app.services.registration import RegistrationService
 from app.web.deps import AppSettings, MaybeSession, get_registration_service
-from app.web.forms import FORM_EXPIRED, FormCsrf, field_errors
+from app.web.forms import FORM_EXPIRED, SECRET_PAGE_HEADERS, FormCsrf, field_errors
 from app.web.templating import templates
 
 router = APIRouter(tags=["registration"])
@@ -20,14 +21,6 @@ router = APIRouter(tags=["registration"])
 Registration = Annotated[RegistrationService, Depends(get_registration_service)]
 
 REGISTER_CSRF = FormCsrf(cookie="agentcare_register_csrf", path="/register")
-
-# The activation page's address contains the secret token.
-SECRET_PAGE_HEADERS = {
-    # Don't tell other sites (Bootstrap's CDN, say) the address this page came from.
-    "Referrer-Policy": "no-referrer",
-    # Don't keep a copy of the page in the browser's or a proxy's cache.
-    "Cache-Control": "no-store",
-}
 
 
 def render_register(
@@ -154,4 +147,4 @@ async def activate(
         return render_activate(request, token, error=exc.message)
     except InvalidLink:
         return render_invalid_link(request)
-    return RedirectResponse("/login?activated=1", status_code=303, headers=SECRET_PAGE_HEADERS)
+    return RedirectResponse("/login?password_saved=1", status_code=303, headers=SECRET_PAGE_HEADERS)

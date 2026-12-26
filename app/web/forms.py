@@ -10,6 +10,14 @@ from app.core.security import tokens_match
 
 FORM_EXPIRED = "Your form has expired. Please try again."
 
+# For the pages opened from an emailed link, whose address contains the secret token.
+SECRET_PAGE_HEADERS = {
+    # Don't tell other sites (Bootstrap's CDN, say) the address this page came from.
+    "Referrer-Policy": "no-referrer",
+    # Don't keep a copy of the page in the browser's or a proxy's cache.
+    "Cache-Control": "no-store",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class FormCsrf:

@@ -1,0 +1,10 @@
+{% extends "_card.html" %}
+{% from "_password_form.html" import password_form %}
+
+{% block title %}Choose a new password | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4 mb-3">Choose a new password</h1>
+<p class="text-muted">You will be signed out on every device.</p>
+{{ password_form("/reset-password", token, min_length, error) }}
+{% endblock %}
