@@ -37,3 +37,10 @@ class SessionRepository(BaseRepository[UserSession]):
             .returning(UserSession.id)
         )
         return deleted_id is not None
+
+    async def delete_all_for_user(self, user_id: int) -> int:
+        """Sign this user out everywhere. Return how many sessions there were."""
+        deleted = await self.db.scalars(
+            delete(UserSession).where(UserSession.user_id == user_id).returning(UserSession.id)
+        )
+        return len(deleted.all())

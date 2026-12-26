@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_token, new_token
 from app.models import EmailOutbox, EmailStatus, PatientProfile, Role, User
-from app.services.registration import EMAIL_COOLDOWN
+from app.services.accounts import EMAIL_COOLDOWN
 from tests.support.factories import make_email, make_profile, make_session, make_user
 
 pytestmark = pytest.mark.anyio

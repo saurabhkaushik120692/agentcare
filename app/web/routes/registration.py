@@ -10,7 +10,8 @@ from app.core.config import Settings
 from app.core.errors import InvalidLink, WeakPassword
 from app.core.security import new_token
 from app.schemas.registration import PatientDetails
-from app.services.registration import PASSWORD_MIN_LENGTH, RegistrationService
+from app.services.accounts import PASSWORD_MIN_LENGTH
+from app.services.registration import RegistrationService
 from app.web.deps import AppSettings, MaybeSession, get_registration_service
 from app.web.forms import FORM_EXPIRED, FormCsrf, field_errors
 from app.web.templating import templates

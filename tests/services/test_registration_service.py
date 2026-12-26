@@ -27,9 +27,10 @@ from app.models import (
 )
 from app.repositories import UserRepository
 from app.schemas.registration import PatientDetails
+from app.services.accounts import EMAIL_COOLDOWN
 from app.services.auth import AuthService, ClientInfo
 from app.services.email_delivery import EmailDeliveryService
-from app.services.registration import EMAIL_COOLDOWN, RegistrationService
+from app.services.registration import RegistrationService
 from tests.support.email import FakeEmailSender
 from tests.support.factories import make_email, make_profile, make_token, make_user
 from tests.support.passwords import cheap_argon2
