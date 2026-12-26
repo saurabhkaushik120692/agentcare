@@ -139,7 +139,9 @@ class EmailDeliveryService:
                     valid_hours=int(ACTIVATION_LINK_LIFETIME.total_seconds() // 3600),
                 )
             case EmailKind.ALREADY_REGISTERED:
-                return already_registered_email(user.email, self._link("/login"))
+                return already_registered_email(
+                    user.email, self._link("/login"), self._link("/forgot-password")
+                )
             case EmailKind.PASSWORD_RESET:
                 if user.password_hash is None:
                     # Only an activation link may set the first password.

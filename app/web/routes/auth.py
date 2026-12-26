@@ -94,14 +94,14 @@ async def login_page(
     settings: AppSettings,
     current: MaybeSession,
     next: str = "/",
-    activated: bool = False,
+    password_saved: bool = False,
 ) -> Response:
     if current is not None:
         # Already signed in: no reason to show the form.
         return RedirectResponse(safe_next(next), status_code=303)
-    # Set by the activation page. Someone could add it to the address by hand; all they
-    # would get is this sentence.
-    notice = "Your password is saved. You can sign in now." if activated else None
+    # Set after activating an account or resetting a password. Someone could add it to the
+    # address by hand; all they would get is this sentence.
+    notice = "Your password is saved. You can sign in now." if password_saved else None
     return render_login(request, settings, next_url=safe_next(next), notice=notice)
 
 

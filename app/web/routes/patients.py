@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from app.core.errors import Conflict, EmailTaken
 from app.core.permissions import Perm
-from app.schemas.registration import EmailCorrection, PatientDetails
+from app.schemas.registration import EmailForm, PatientDetails
 from app.services.patients import SEARCH_MIN_LENGTH, PatientService
 from app.services.registration import RegistrationService
 from app.web.deps import (
@@ -190,7 +190,7 @@ async def correct_email(
     correction = None
     errors: dict[str, str] = {}
     try:
-        correction = EmailCorrection(email=email)
+        correction = EmailForm(email=email)
     except ValidationError as exc:
         errors = field_errors(exc)
     if not same_email(email, email_again):

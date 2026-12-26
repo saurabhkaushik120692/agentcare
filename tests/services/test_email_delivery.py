@@ -78,7 +78,7 @@ async def test_activation_email_carries_a_working_link(
     assert await service.send_next() is False  # and it is not sent twice
 
 
-async def test_already_registered_email_links_to_the_login_page(
+async def test_already_registered_email_links_to_signing_in_and_to_resetting(
     db_session: AsyncSession, service: EmailDeliveryService, sender: FakeEmailSender
 ) -> None:
     user = make_user(password_hash="a-hash")
@@ -87,6 +87,7 @@ async def test_already_registered_email_links_to_the_login_page(
     await service.send_next()
 
     assert "https://care.example.com/login\n" in sender.sent[0].text
+    assert "https://care.example.com/forgot-password\n" in sender.sent[0].text
     assert await db_session.scalar(select(func.count()).select_from(UserToken)) == 0
 
 

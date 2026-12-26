@@ -32,7 +32,7 @@ AgentCare
     )
 
 
-def already_registered_email(to: str, login_link: str) -> OutgoingEmail:
+def already_registered_email(to: str, login_link: str, reset_page: str) -> OutgoingEmail:
     return OutgoingEmail(
         to=to,
         subject="You already have an AgentCare account",
@@ -42,6 +42,10 @@ Someone tried to sign up to AgentCare with this email address, but it already
 has an account. If that was you, sign in here:
 
 {login_link}
+
+If you forgot your password, choose a new one here:
+
+{reset_page}
 
 If it was not you, you can ignore this email. Your account has not changed.
 

@@ -89,8 +89,8 @@ class PatientDetails(BaseModel):
     date_of_birth: Annotated[date, AfterValidator(_check_birth_date)]
 
 
-class EmailCorrection(BaseModel):
-    """The form with which staff correct a mistyped email address."""
+class EmailForm(BaseModel):
+    """A form that asks only for an email: correcting one, or asking for a password reset."""
 
     model_config = ConfigDict(frozen=True)
 

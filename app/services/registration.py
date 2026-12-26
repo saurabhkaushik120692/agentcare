@@ -186,7 +186,7 @@ class RegistrationService:
     async def correct_email(self, patient_id: int, email: str) -> None:
         """Fix a mistyped address, cancel the links sent to it, and send a new one.
 
-        `email` must come from a checked form (EmailCorrection). Only before activation:
+        `email` must come from a checked form (EmailForm). Only before activation:
         afterwards the patient signs in with this address, so it is theirs to change.
         """
         self.ctx.require(Perm.REGISTER_PATIENTS)
