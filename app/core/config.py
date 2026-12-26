@@ -4,12 +4,13 @@ from datetime import timedelta
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, HttpUrl, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AppEnv = Literal["dev", "test", "prod"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 LogFormat = Literal["text", "json"]
+SmtpSecurity = Literal["none", "starttls", "tls"]
 
 
 class Settings(BaseSettings):
@@ -53,6 +54,23 @@ class Settings(BaseSettings):
     # safe even if the setting is forgotten. Set it to false for plain-HTTP local runs.
     cookie_secure: bool = True
 
+    # Where people reach this site. Links in emails start with it. It is a setting, and
+    # not taken from the request, because the Host header can be faked: an attacker could
+    # make us email a link that leads to their site.
+    public_base_url: HttpUrl = HttpUrl("http://localhost:8000")
+
+    # Outgoing email over SMTP (ADR 0009). The defaults reach a local Mailpit, except
+    # that encryption is on unless turned off, for the same reason as cookie_secure.
+    smtp_host: str = "localhost"
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_security: SmtpSecurity = "starttls"
+    # Mailpit needs no login; Amazon SES does.
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    # Who emails come from. Real sending needs a domain we own and have verified.
+    email_from_name: str = "AgentCare"
+    email_from_address: str = "no-reply@example.com"
+
     # Password given to every demo user the seed script creates (python -m app.seed).
     # Optional: only the seed script needs it, and the app runs without it.
     seed_password: SecretStr | None = None
@@ -62,6 +80,14 @@ class Settings(BaseSettings):
         # mode="after": runs once every field is parsed, so it can compare two of them.
         if self.session_idle_timeout >= self.session_lifetime:
             raise ValueError("session_idle_timeout must be shorter than session_lifetime")
+        return self
+
+    @model_validator(mode="after")
+    def _smtp_login_is_complete_and_encrypted(self) -> Self:
+        if (self.smtp_username is None) != (self.smtp_password is None):
+            raise ValueError("set both smtp_username and smtp_password, or neither")
+        if self.smtp_password is not None and self.smtp_security == "none":
+            raise ValueError("smtp_security must be starttls or tls when smtp_password is set")
         return self
 
 

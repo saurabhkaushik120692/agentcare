@@ -5,8 +5,18 @@ Base.metadata, which is what Alembic compares with the database. A model missing
 from this file looks "deleted" to autogenerate.
 """
 
+from app.models.email_outbox import EmailKind, EmailOutbox, EmailStatus
 from app.models.user import Role, User
 from app.models.user_session import UserSession
 from app.models.user_token import TokenPurpose, UserToken
 
-__all__ = ["Role", "TokenPurpose", "User", "UserSession", "UserToken"]
+__all__ = [
+    "EmailKind",
+    "EmailOutbox",
+    "EmailStatus",
+    "Role",
+    "TokenPurpose",
+    "User",
+    "UserSession",
+    "UserToken",
+]

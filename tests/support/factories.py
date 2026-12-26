@@ -8,7 +8,15 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from app.models import Role, TokenPurpose, User, UserSession, UserToken
+from app.models import (
+    EmailKind,
+    EmailOutbox,
+    Role,
+    TokenPurpose,
+    User,
+    UserSession,
+    UserToken,
+)
 
 
 def make_user(email: str = "ana@example.com", **overrides: object) -> User:
@@ -46,3 +54,8 @@ def make_token(user: User, **overrides: object) -> UserToken:
         **overrides,
     }
     return UserToken(**fields)
+
+
+def make_email(user: User, **overrides: object) -> EmailOutbox:
+    fields: dict[str, object] = {"user": user, "kind": EmailKind.ACTIVATION, **overrides}
+    return EmailOutbox(**fields)

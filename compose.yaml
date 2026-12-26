@@ -25,6 +25,16 @@ services:
       retries: 10
     restart: unless-stopped
 
+  mailpit:
+    # A fake mail server for development: it accepts every email, delivers none, and
+    # shows them at http://localhost:8025. Emails are lost when it restarts.
+    # The image has its own healthcheck, so none is needed here.
+    image: axllent/mailpit:v1.33
+    ports:
+      - "127.0.0.1:${AGENTCARE_SMTP_PORT:-1025}:1025" # SMTP, where the app sends
+      - "127.0.0.1:8025:8025" # web inbox
+    restart: unless-stopped
+
 volumes:
   # Named volume: data survives `docker compose down`, and is removed only by `down -v`.
   pgdata:
