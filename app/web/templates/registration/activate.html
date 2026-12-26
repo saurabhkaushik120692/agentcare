@@ -1,0 +1,29 @@
+{% extends "_card.html" %}
+
+{% block title %}Choose your password | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4 mb-3">Choose your password</h1>
+
+{% if error %}
+<div class="alert alert-danger" role="alert" data-testid="activate-error">{{ error }}</div>
+{% endif %}
+
+<form method="post" action="/activate">
+  <input type="hidden" name="token" value="{{ token }}">
+  <div class="mb-3">
+    <label for="password" class="form-label">Password</label>
+    <input type="password" class="form-control" id="password" name="password"
+           autocomplete="new-password" aria-describedby="password-help" required autofocus>
+    <div class="form-text" id="password-help">
+      At least {{ min_length }} characters. A few unrelated words are easy to remember.
+    </div>
+  </div>
+  <div class="mb-3">
+    <label for="password_again" class="form-label">Password again</label>
+    <input type="password" class="form-control" id="password_again" name="password_again"
+           autocomplete="new-password" required>
+  </div>
+  <button type="submit" class="btn btn-primary w-100">Save password</button>
+</form>
+{% endblock %}

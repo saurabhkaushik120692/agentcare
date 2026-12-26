@@ -1,54 +1,22 @@
 """Tests for the login, logout and home pages, through HTTP like a browser."""
 
-import re
-from collections.abc import AsyncIterator
-
 import pytest
-from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.security import PasswordHasher
-from app.main import create_app
 from app.models import Role, User, UserSession
-from app.web.deps import get_db
-from app.web.routes.auth import LOGIN_CSRF_COOKIE, safe_next
+from app.web.routes.auth import LOGIN_CSRF, safe_next
 from tests.support.factories import make_user
+from tests.support.pages import HTML, hidden_field, make_app
 from tests.support.passwords import cheap_argon2
 
 pytestmark = pytest.mark.anyio
 
 PASSWORD = "correct horse battery staple"
 SESSION_COOKIE = "agentcare_session"
-HTML = {"Accept": "text/html"}
-
-
-def make_app(settings: Settings, db_session: AsyncSession) -> FastAPI:
-    app = create_app(settings)
-
-    async def use_test_session() -> AsyncIterator[AsyncSession]:
-        yield db_session
-
-    app.dependency_overrides[get_db] = use_test_session
-    # Same algorithm, a fraction of the time (see tests/support/passwords.py).
-    app.state.password_hasher = PasswordHasher(cheap_argon2())
-    return app
-
-
-@pytest.fixture
-async def browser(db_settings: Settings, db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
-    """A client that behaves like a browser on plain HTTP: it asks for HTML and keeps cookies.
-
-    cookie_secure=False because the test URL is http://, and a client never sends a
-    Secure cookie over plain HTTP (exactly as on a local dev run).
-    """
-    app = make_app(db_settings.model_copy(update={"cookie_secure": False}), db_session)
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test", headers=HTML) as client:
-        yield client
-    await app.state.engine.dispose()
 
 
 @pytest.fixture
@@ -62,13 +30,6 @@ async def ana(db_session: AsyncSession) -> User:
     db_session.add(user)
     await db_session.flush()
     return user
-
-
-def hidden_field(page: Response, name: str) -> str:
-    """Read a hidden <input>'s value from a rendered page."""
-    match = re.search(rf'name="{name}" value="([^"]*)"', page.text)
-    assert match is not None, f"no hidden field {name!r} in the page"
-    return match.group(1)
 
 
 async def submit_login(
@@ -123,7 +84,7 @@ async def test_login_page_puts_the_same_token_in_form_and_cookie(browser: AsyncC
     page = await browser.get("/login")
 
     assert page.status_code == 200
-    assert hidden_field(page, "csrf_token") == browser.cookies[LOGIN_CSRF_COOKIE]
+    assert hidden_field(page, "csrf_token") == browser.cookies[LOGIN_CSRF.cookie]
     set_cookie = page.headers["set-cookie"]
     assert "HttpOnly" in set_cookie
     assert "Path=/login" in set_cookie

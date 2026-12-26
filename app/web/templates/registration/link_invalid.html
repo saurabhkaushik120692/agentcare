@@ -1,0 +1,13 @@
+{% extends "_card.html" %}
+
+{% block title %}Link no longer valid | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4 mb-3">This link is no longer valid</h1>
+<p>It may have expired, been used already, or been replaced by a newer one.</p>
+<p>If you have already chosen a password, <a href="/login">sign in</a>.</p>
+<p class="mb-0">
+  Otherwise, <a href="/register">sign up again</a> with the same email address to get a new
+  link, or ask the front desk to send you one.
+</p>
+{% endblock %}

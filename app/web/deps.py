@@ -20,6 +20,7 @@ from app.core.permissions import Perm, has_perm
 from app.core.security import PasswordHasher, tokens_match
 from app.schemas.auth import CurrentSession
 from app.services.auth import AuthService
+from app.services.registration import RegistrationService
 
 # The form field (and, for fetch()/HTMX calls, the header) carrying the CSRF token.
 CSRF_FIELD = "csrf_token"
@@ -86,6 +87,14 @@ def get_ctx(current: MaybeSession) -> RequestContext:
     """The RequestContext handed to services: actor (or None) and request ID."""
     actor = Actor(user_id=current.user_id, role=current.role) if current else None
     return RequestContext(actor=actor, request_id=request_id_var.get())
+
+
+def get_registration_service(
+    db: DbSession,
+    ctx: Annotated[RequestContext, Depends(get_ctx)],
+    hasher: Annotated[PasswordHasher, Depends(get_password_hasher)],
+) -> RegistrationService:
+    return RegistrationService(db, ctx, hasher)
 
 
 def require_user(current: MaybeSession) -> CurrentSession:
