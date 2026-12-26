@@ -174,3 +174,10 @@ def test_public_base_url_must_be_a_web_address(monkeypatch: pytest.MonkeyPatch) 
 
     with pytest.raises(ValidationError):
         load_settings()
+
+
+def test_phone_region_must_be_a_two_letter_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENTCARE_DEFAULT_PHONE_REGION", "+91")
+
+    with pytest.raises(ValidationError):
+        load_settings()

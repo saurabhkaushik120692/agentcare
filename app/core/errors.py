@@ -62,6 +62,23 @@ class InvalidCredentials(AppError):  # noqa: N818
     default_message = "Email or password is incorrect."
 
 
+class InvalidLink(AppError):  # noqa: N818
+    """An emailed link can't be used: unknown, expired, already used or cancelled.
+
+    One message for every reason, so trying out tokens teaches an attacker nothing.
+    """
+
+    code = "invalid_link"
+    default_message = "This link is no longer valid."
+
+
+class WeakPassword(AppError):  # noqa: N818
+    """The chosen password breaks our rules. The message says which one."""
+
+    code = "weak_password"
+    default_message = "Choose a different password."
+
+
 class PermissionDenied(AppError):  # noqa: N818
     """The user is signed in but their role may not perform this action."""
 

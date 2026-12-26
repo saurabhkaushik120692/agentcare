@@ -18,3 +18,12 @@ class UserRepository(BaseRepository[User]):
         """
         query = select(User).where(func.lower(User.email) == func.lower(email))
         return await self.db.scalar(query)
+
+    async def lock_by_email(self, email: str) -> User | None:
+        """Like get_by_email, but nobody else can change the row until we commit.
+
+        For "look, then decide, then write": a second request for the same user waits
+        here, and then sees what the first one saved.
+        """
+        query = select(User).where(func.lower(User.email) == func.lower(email)).with_for_update()
+        return await self.db.scalar(query)

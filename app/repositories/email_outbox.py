@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models import EmailOutbox, EmailStatus
 from app.repositories.base import BaseRepository
@@ -32,3 +32,9 @@ class EmailOutboxRepository(BaseRepository[EmailOutbox]):
             .with_for_update(skip_locked=True)
         )
         return await self.db.scalar(query)
+
+    async def last_created_at(self, user_id: int) -> datetime | None:
+        """When this user was last put in the queue for any email, or None if never."""
+        return await self.db.scalar(
+            select(func.max(EmailOutbox.created_at)).where(EmailOutbox.user_id == user_id)
+        )
