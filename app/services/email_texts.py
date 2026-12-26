@@ -48,3 +48,44 @@ If it was not you, you can ignore this email. Your account has not changed.
 AgentCare
 """,
     )
+
+
+def password_reset_email(to: str, link: str, valid_minutes: int) -> OutgoingEmail:
+    return OutgoingEmail(
+        to=to,
+        subject="Choose a new AgentCare password",
+        text=f"""Hello,
+
+Someone asked to reset the password of the AgentCare account with this email
+address. To choose a new password, open this link:
+
+{link}
+
+The link works once and expires in {valid_minutes} minutes.
+
+If it was not you, you can ignore this email. Your password has not changed.
+
+AgentCare
+""",
+    )
+
+
+def password_changed_email(to: str, reset_page: str) -> OutgoingEmail:
+    return OutgoingEmail(
+        to=to,
+        subject="Your AgentCare password was changed",
+        text=f"""Hello,
+
+The password of your AgentCare account was just changed, and every device was
+signed out.
+
+If it was you, there is nothing to do.
+
+If it was not you, someone else may be able to read your email. Change the
+password of your email account first, then choose a new AgentCare password here:
+
+{reset_page}
+
+AgentCare
+""",
+    )

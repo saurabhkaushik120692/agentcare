@@ -33,10 +33,12 @@ class EmailOutboxRepository(BaseRepository[EmailOutbox]):
         )
         return await self.db.scalar(query)
 
-    async def last_created_at(self, user_id: int) -> datetime | None:
-        """When this user was last put in the queue for any email, or None if never."""
+    async def last_created_at(self, user_id: int, kind: EmailKind) -> datetime | None:
+        """When this user was last put in the queue for this kind of email, or None."""
         return await self.db.scalar(
-            select(func.max(EmailOutbox.created_at)).where(EmailOutbox.user_id == user_id)
+            select(func.max(EmailOutbox.created_at)).where(
+                EmailOutbox.user_id == user_id, EmailOutbox.kind == kind
+            )
         )
 
     async def latest(self, user_id: int, kind: EmailKind) -> EmailOutbox | None:

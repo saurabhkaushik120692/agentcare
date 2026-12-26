@@ -90,6 +90,52 @@ async def test_already_registered_email_links_to_the_login_page(
     assert await db_session.scalar(select(func.count()).select_from(UserToken)) == 0
 
 
+async def test_password_reset_email_carries_a_link_for_one_hour(
+    db_session: AsyncSession, service: EmailDeliveryService, sender: FakeEmailSender
+) -> None:
+    user = make_user(password_hash="a-hash")
+    await save(db_session, make_email(user, kind=EmailKind.PASSWORD_RESET))
+
+    await service.send_next()
+
+    text = sender.sent[0].text
+    found = re.search(r"^https://care\.example\.com/reset-password\?token=(\S+)$", text, re.M)
+    assert found is not None
+    assert "expires in 60 minutes" in text
+    token = (await db_session.scalars(select(UserToken))).one()
+    assert token.token_hash == hash_token(found[1])
+    # The purpose keeps the two kinds of link apart: neither works on the other's page.
+    assert token.purpose is TokenPurpose.PASSWORD_RESET
+    assert abs(token.expires_at - datetime.now(UTC) - timedelta(hours=1)) < TOLERANCE
+
+
+async def test_password_changed_email_has_no_token(
+    db_session: AsyncSession, service: EmailDeliveryService, sender: FakeEmailSender
+) -> None:
+    user = make_user(password_hash="a-hash")
+    await save(db_session, make_email(user, kind=EmailKind.PASSWORD_CHANGED))
+
+    await service.send_next()
+
+    assert "https://care.example.com/forgot-password\n" in sender.sent[0].text
+    assert await db_session.scalar(select(func.count()).select_from(UserToken)) == 0
+
+
+@pytest.mark.parametrize("changes", [{}, {"password_hash": "a-hash", "is_active": False}])
+async def test_drops_a_reset_email_for_an_account_that_can_not_use_it(
+    db_session: AsyncSession,
+    service: EmailDeliveryService,
+    sender: FakeEmailSender,
+    changes: dict[str, Any],
+) -> None:
+    await save(db_session, make_email(make_user(**changes), kind=EmailKind.PASSWORD_RESET))
+
+    assert await service.send_next() is True
+
+    assert sender.sent == []
+    assert await db_session.scalar(select(func.count()).select_from(UserToken)) == 0
+
+
 @pytest.mark.parametrize("changes", [{"password_hash": "a-hash"}, {"is_active": False}])
 async def test_drops_an_activation_email_that_is_no_longer_needed(
     db_session: AsyncSession,

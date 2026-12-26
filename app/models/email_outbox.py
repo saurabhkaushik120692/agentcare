@@ -12,11 +12,17 @@ from app.models.user import User
 
 
 class EmailKind(StrEnum):
-    """Which email to send. The worker has one template per kind."""
+    """Which email to send. The worker has one text per kind.
+
+    A new kind needs a migration written by hand: the column's CHECK lists every value,
+    and `alembic revision --autogenerate` does not notice when that list changes.
+    """
 
     ACTIVATION = "activation"  # the link that lets a patient set their password
     # Someone signed up with an email that already has an active account.
     ALREADY_REGISTERED = "already_registered"
+    PASSWORD_RESET = "password_reset"  # the link that lets a user choose a new password
+    PASSWORD_CHANGED = "password_changed"  # tells the owner, in case it was not them
 
 
 class EmailStatus(StrEnum):

@@ -41,8 +41,9 @@ from app.services import audit
 
 logger = logging.getLogger(__name__)
 
-# At most one email per person in this time. Otherwise anyone could use our form to fill
-# a stranger's inbox.
+# At most one email of each kind per person in this time. Otherwise anyone could use our
+# form to fill a stranger's inbox. Counted per kind, so that asking for one kind again and
+# again (which a stranger can do) never holds back another kind.
 EMAIL_COOLDOWN = timedelta(minutes=5)
 
 # NIST SP 800-63B asks for at least 15 characters when a password is the only thing
@@ -279,12 +280,12 @@ class RegistrationService:
         return profile
 
     async def _queue_email(self, user: User, kind: EmailKind) -> bool:
-        """Put an email in the outbox, unless this person was sent one just now.
+        """Put an email in the outbox, unless this person was sent the same kind just now.
 
         Call it with the user row locked or new. Otherwise two requests at the same
         moment could both see "nothing sent lately".
         """
-        last = await self.outbox.last_created_at(user.id)
+        last = await self.outbox.last_created_at(user.id, kind)
         if last is not None and datetime.now(UTC) - last < EMAIL_COOLDOWN:
             return False
         self.outbox.add(EmailOutbox(user_id=user.id, kind=kind))

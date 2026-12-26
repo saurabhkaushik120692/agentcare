@@ -11,7 +11,12 @@ from app.core.security import hash_token, new_token
 from app.integrations.email import EmailSender, OutgoingEmail
 from app.models import EmailKind, EmailOutbox, EmailStatus, TokenPurpose, User, UserToken
 from app.repositories import EmailOutboxRepository, UserRepository, UserTokenRepository
-from app.services.email_texts import activation_email, already_registered_email
+from app.services.email_texts import (
+    activation_email,
+    already_registered_email,
+    password_changed_email,
+    password_reset_email,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +36,9 @@ MAX_ATTEMPTS = len(RETRY_DELAYS) + 1
 CLAIM_DURATION = timedelta(minutes=5)
 
 ACTIVATION_LINK_LIFETIME = timedelta(hours=72)
+# Much shorter: this link opens an account that is in use, and whoever asked for it is
+# waiting for the email.
+RESET_LINK_LIFETIME = timedelta(hours=1)
 
 
 class EmailDeliveryService:
@@ -125,24 +133,41 @@ class EmailDeliveryService:
                     return None
                 return activation_email(
                     user.email,
-                    self._link("/activate?token=" + self._new_activation_token(user)),
+                    self._link_with_token(
+                        "/activate", user, TokenPurpose.ACTIVATION, ACTIVATION_LINK_LIFETIME
+                    ),
                     valid_hours=int(ACTIVATION_LINK_LIFETIME.total_seconds() // 3600),
                 )
             case EmailKind.ALREADY_REGISTERED:
                 return already_registered_email(user.email, self._link("/login"))
+            case EmailKind.PASSWORD_RESET:
+                if user.password_hash is None:
+                    # Only an activation link may set the first password.
+                    return None
+                return password_reset_email(
+                    user.email,
+                    self._link_with_token(
+                        "/reset-password", user, TokenPurpose.PASSWORD_RESET, RESET_LINK_LIFETIME
+                    ),
+                    valid_minutes=int(RESET_LINK_LIFETIME.total_seconds() // 60),
+                )
+            case EmailKind.PASSWORD_CHANGED:
+                return password_changed_email(user.email, self._link("/forgot-password"))
 
-    def _new_activation_token(self, user: User) -> str:
+    def _link_with_token(
+        self, path: str, user: User, purpose: TokenPurpose, lifetime: timedelta
+    ) -> str:
         """Create a token for `user`. The database gets its hash, only the email the token."""
         token = new_token()
         self.tokens.add(
             UserToken(
                 user_id=user.id,
-                purpose=TokenPurpose.ACTIVATION,
+                purpose=purpose,
                 token_hash=hash_token(token),
-                expires_at=datetime.now(UTC) + ACTIVATION_LINK_LIFETIME,
+                expires_at=datetime.now(UTC) + lifetime,
             )
         )
-        return token
+        return self._link(f"{path}?token={token}")
 
     def _link(self, path: str) -> str:
         return str(self.settings.public_base_url).rstrip("/") + path
