@@ -15,6 +15,8 @@ from app.models import (
     AuditAction,
     AuditEvent,
     CareRequest,
+    Escalation,
+    EscalationReason,
     Intent,
     Move,
     Role,
@@ -28,6 +30,8 @@ from app.services import workflow
 from tests.support.factories import make_care_request, make_profile, make_run, make_user
 
 pytestmark = pytest.mark.anyio
+
+CONCERN = EscalationReason.STAFF_CONCERN
 
 
 @pytest.fixture
@@ -102,8 +106,12 @@ async def test_a_move_saves_the_run_its_history_and_the_audit_event(
 
 
 async def test_the_app_itself_can_make_a_move(db_session: AsyncSession, run: WorkflowRun) -> None:
-    await workflow.transition(
-        db_session, RequestContext(None), run, Move.ESCALATE, seen_version=None
+    await workflow.escalate(
+        db_session,
+        RequestContext(None),
+        run,
+        EscalationReason.EMERGENCY_PHRASE,
+        seen_version=None,
     )
     await db_session.commit()
 
@@ -127,17 +135,48 @@ async def test_a_move_that_is_not_allowed_changes_nothing(
 async def test_a_page_opened_before_the_last_change_is_refused(
     db_session: AsyncSession, run: WorkflowRun, ctx: RequestContext
 ) -> None:
-    await workflow.transition(db_session, ctx, run, Move.ESCALATE, seen_version=1)
+    await workflow.escalate(db_session, ctx, run, CONCERN, seen_version=1)
     await workflow.transition(db_session, ctx, run, Move.RESUME, seen_version=2)
     await db_session.commit()
 
     # The run is active at triage again, so the rules would allow this move. But whoever
     # opened the page at version 1 does not know about the escalation.
     with pytest.raises(AlreadyChanged):
-        await workflow.transition(db_session, ctx, run, Move.ESCALATE, seen_version=1)
+        await workflow.escalate(db_session, ctx, run, CONCERN, seen_version=1)
     # Without a version it does not matter.
     await workflow.transition(db_session, ctx, run, Move.CANCEL, seen_version=None)
     assert run.status is RunStatus.CANCELLED
+
+
+@pytest.mark.parametrize("move", [Move.RESUME, Move.CANCEL])
+async def test_ending_the_pause_resolves_the_escalation(
+    db_session: AsyncSession, run: WorkflowRun, ctx: RequestContext, move: Move
+) -> None:
+    assert ctx.actor is not None
+    await workflow.escalate(db_session, ctx, run, CONCERN, seen_version=1, note="Please check")
+    await db_session.commit()
+    escalation = (await db_session.scalars(select(Escalation))).one()
+    assert (escalation.run_id, escalation.note) == (run.id, "Please check")
+    assert escalation.resolved_at is None
+
+    await workflow.transition(db_session, ctx, run, move, seen_version=2)
+    await db_session.commit()
+
+    assert escalation.resolved_at is not None
+    assert escalation.resolved_by_user_id == ctx.actor.user_id
+
+
+async def test_escalations_need_a_reason_and_a_person_to_resolve_them(
+    db_session: AsyncSession, run: WorkflowRun, ctx: RequestContext
+) -> None:
+    with pytest.raises(ValueError, match="use escalate"):
+        await workflow.transition(db_session, ctx, run, Move.ESCALATE, seen_version=1)
+
+    await workflow.escalate(db_session, ctx, run, CONCERN, seen_version=1)
+    with pytest.raises(ValueError, match="by a person"):
+        await workflow.transition(
+            db_session, RequestContext(None), run, Move.RESUME, seen_version=2
+        )
 
 
 async def test_nothing_is_saved_until_the_caller_commits(
@@ -163,7 +202,7 @@ async def committed_run_id(db_engine: AsyncEngine) -> AsyncIterator[int]:
         session.add(run)
         await session.commit()
         yield run.id
-        for model in (AuditEvent, WorkflowStep, WorkflowRun, CareRequest, User):
+        for model in (AuditEvent, Escalation, WorkflowStep, WorkflowRun, CareRequest, User):
             await session.execute(delete(model))
         await session.commit()
 
@@ -184,7 +223,7 @@ async def test_two_moves_at_the_same_moment(db_engine: AsyncEngine, committed_ru
         first = await load(one, committed_run_id)
         second = await load(two, committed_run_id)
 
-        await workflow.transition(one, ctx, first, Move.ESCALATE, seen_version=1)
+        await workflow.escalate(one, ctx, first, CONCERN, seen_version=1)
         # The second UPDATE waits until the first transaction ends...
         task = asyncio.create_task(
             workflow.transition(two, ctx, second, Move.CANCEL, seen_version=1)

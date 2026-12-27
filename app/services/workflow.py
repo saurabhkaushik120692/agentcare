@@ -10,6 +10,7 @@ these functions never commit, so the caller's own changes are saved together wit
 move or not at all. They don't check permissions either; the calling service does.
 """
 
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +18,18 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.context import RequestContext
 from app.core.errors import AlreadyChanged
-from app.models import AuditAction, CareRequest, Move, Step, WorkflowRun, WorkflowStep
+from app.models import (
+    AuditAction,
+    CareRequest,
+    Escalation,
+    EscalationReason,
+    Move,
+    RunStatus,
+    Step,
+    WorkflowRun,
+    WorkflowStep,
+)
+from app.repositories import EscalationRepository
 from app.services import audit
 from app.workflow.rules import RunState, next_state
 
@@ -62,13 +74,43 @@ async def transition(
     cancel. It has no default, so that nobody leaves it out by accident.
 
     `output` is what was decided: ids and choices only, never the patient's words.
+
+    An escalated run always has exactly one open row in `escalations`. So escalating goes
+    through escalate(), which adds it, and any move that ends the pause resolves it here.
     """
+    if move is Move.ESCALATE:
+        raise ValueError("use escalate(), which also records the reason")
+    await _make_move(db, ctx, run, move, seen_version, output or {})
+
+
+async def escalate(
+    db: AsyncSession,
+    ctx: RequestContext,
+    run: WorkflowRun,
+    reason: EscalationReason,
+    *,
+    seen_version: int | None,
+    note: str | None = None,
+) -> None:
+    """Pause the run until someone has looked at it. Otherwise like transition()."""
+    await _make_move(db, ctx, run, Move.ESCALATE, seen_version, {"reason": reason})
+    db.add(Escalation(run_id=run.id, reason=reason, note=note))
+
+
+async def _make_move(
+    db: AsyncSession,
+    ctx: RequestContext,
+    run: WorkflowRun,
+    move: Move,
+    seen_version: int | None,
+    output: dict[str, Any],
+) -> None:
     # Someone may have opened the page ten minutes ago, and the run has changed since.
     if seen_version is not None and seen_version != run.version:
         raise AlreadyChanged()
 
-    old_step = run.current_step
-    new = next_state(RunState(old_step, run.status), move, run.care_request.intent)
+    old = RunState(run.current_step, run.status)
+    new = next_state(old, move, run.care_request.intent)
     run.current_step = new.step
     run.status = new.status
     try:
@@ -78,7 +120,19 @@ async def transition(
         # counter in app/models/workflow_run.py.
         await db.rollback()
         raise AlreadyChanged() from exc
-    _record(db, ctx, run, move, old_step, output or {})
+    if old.status is RunStatus.ESCALATED:
+        await _resolve_escalation(db, ctx, run)
+    _record(db, ctx, run, move, old.step, output)
+
+
+async def _resolve_escalation(db: AsyncSession, ctx: RequestContext, run: WorkflowRun) -> None:
+    """Close the open escalation. Every move out of "escalated" ends up here."""
+    escalation = await EscalationRepository(db).get_open(run.id)
+    if escalation is None or ctx.actor is None:
+        # Both are bugs: escalate() always adds the row, and only a person may resolve it.
+        raise ValueError("an escalation can only be resolved once, and by a person")
+    escalation.resolved_at = datetime.now(UTC)
+    escalation.resolved_by_user_id = ctx.actor.user_id
 
 
 def _record(
