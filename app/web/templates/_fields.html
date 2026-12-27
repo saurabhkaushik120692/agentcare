@@ -20,3 +20,24 @@
   {% endif %}
 </div>
 {% endmacro %}
+
+{# A list to choose from. `options` are pairs of value and text: [(1, "Cardiology"), ...] #}
+{% macro select_field(name, label, options, values, errors) %}
+<div class="mb-3">
+  <label for="{{ name }}" class="form-label">{{ label }}</label>
+  <select id="{{ name }}" name="{{ name }}" required
+          class="form-select{% if errors.get(name) %} is-invalid{% endif %}"
+          {% if errors.get(name) %}aria-describedby="{{ name }}-help"{% endif %}>
+    <option value="">Choose…</option>
+    {% for value, text in options %}
+    {# What a form sends is always text, so compare as text: "1", not 1. #}
+    <option value="{{ value }}"{% if value|string == values.get(name, '')|string %} selected{% endif %}>
+      {{- text -}}
+    </option>
+    {% endfor %}
+  </select>
+  {% if errors.get(name) %}
+  <div class="invalid-feedback" id="{{ name }}-help">{{ errors[name] }}</div>
+  {% endif %}
+</div>
+{% endmacro %}

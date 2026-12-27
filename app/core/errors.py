@@ -116,6 +116,13 @@ class NameTaken(Conflict):
     default_message = "This name is already in use."
 
 
+class DepartmentUnavailable(Conflict):
+    """The chosen department does not exist or is inactive, so nothing new can go there."""
+
+    code = "department_unavailable"
+    default_message = "This department is not available. Choose another one."
+
+
 class ExternalServiceError(AppError):
     """An outside service (email, storage, later the LLM) failed after retries."""
 

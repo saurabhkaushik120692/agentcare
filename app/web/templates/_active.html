@@ -1,0 +1,23 @@
+{# For things that are deactivated instead of deleted: departments and doctors. #}
+
+{% macro active_badge(is_active) %}
+{% if is_active %}
+<span class="badge text-bg-success">Active</span>
+{% else %}
+<span class="badge text-bg-secondary">Inactive</span>
+{% endif %}
+{% endmacro %}
+
+{# The button that switches it off or on again. Sends to <address>/deactivate or
+   <address>/reactivate. `explanation` says what the button, or being inactive, means. #}
+{% macro active_switch(address, is_active, explanation, csrf_token) %}
+<form method="post" action="{{ address }}/{{ 'deactivate' if is_active else 'reactivate' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <p class="text-muted">{{ explanation }}</p>
+  {% if is_active %}
+  <button type="submit" class="btn btn-outline-danger">Deactivate</button>
+  {% else %}
+  <button type="submit" class="btn btn-outline-primary">Reactivate</button>
+  {% endif %}
+</form>
+{% endmacro %}

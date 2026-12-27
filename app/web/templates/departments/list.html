@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_active.html" import active_badge %}
 
 {% block title %}Departments | AgentCare{% endblock %}
 
@@ -23,13 +24,7 @@
       <tr>
         <td><a href="/admin/departments/{{ department.id }}">{{ department.name }}</a></td>
         <td>{{ department.description or "" }}</td>
-        <td>
-          {% if department.is_active %}
-          <span class="badge text-bg-success">Active</span>
-          {% else %}
-          <span class="badge text-bg-secondary">Inactive</span>
-          {% endif %}
-        </td>
+        <td>{{ active_badge(department.is_active) }}</td>
       </tr>
       {% endfor %}
     </tbody>

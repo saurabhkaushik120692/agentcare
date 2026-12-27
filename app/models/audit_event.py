@@ -25,6 +25,10 @@ class AuditAction(StrEnum):
     DEPARTMENT_CHANGED = "department_changed"
     DEPARTMENT_DEACTIVATED = "department_deactivated"
     DEPARTMENT_REACTIVATED = "department_reactivated"
+    DOCTOR_CREATED = "doctor_created"
+    DOCTOR_CHANGED = "doctor_changed"
+    DOCTOR_DEACTIVATED = "doctor_deactivated"
+    DOCTOR_REACTIVATED = "doctor_reactivated"
 
 
 class AuditEvent(Base):

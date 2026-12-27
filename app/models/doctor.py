@@ -1,6 +1,6 @@
 """The `doctors` table: who a patient can have an appointment with (ADR 0005)."""
 
-from sqlalchemy import ForeignKey, true
+from sqlalchemy import ForeignKey, Index, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -19,13 +19,12 @@ class Doctor(TimestampMixin, Base):
     __tablename__ = "doctors"
 
     id: Mapped[IntPK]
-    # As shown to patients, title included: "Dr. Meera Nair". Not unique, because two
-    # doctors can have the same name.
+    # As shown to patients, title included: "Dr. Meera Nair". Unique within a department:
+    # see the index below the class.
     full_name: Mapped[str]
     # Exactly one department each. No ondelete, so Postgres refuses to delete a department
-    # that still has doctors. index=True: Postgres does not index foreign keys by itself,
-    # and "the doctors in Cardiology" is what booking will ask.
-    department_id: Mapped[IntFK] = mapped_column(ForeignKey("departments.id"), index=True)
+    # that still has doctors.
+    department_id: Mapped[IntFK] = mapped_column(ForeignKey("departments.id"))
     # Deactivated, never deleted: past appointments must still say who they were with.
     is_active: Mapped[bool] = mapped_column(server_default=true())
 
@@ -34,3 +33,17 @@ class Doctor(TimestampMixin, Base):
     def __repr__(self) -> str:
         # No name: this is a real person, and a repr ends up in logs.
         return f"<Doctor id={self.id} department_id={self.department_id}>"
+
+
+# Two doctors in different departments may share a name. In the same department, patients
+# and staff could not tell them apart, so the second needs something extra: "Dr. Meera
+# Nair (Paediatric)". It also stops a double click from adding the same doctor twice.
+#
+# department_id comes first, so this index also finds "the doctors in Cardiology", and the
+# foreign key needs no index of its own.
+Index(
+    "uq_doctors_department_id_lower_full_name",
+    Doctor.department_id,
+    func.lower(Doctor.full_name),
+    unique=True,
+)

@@ -21,6 +21,7 @@ from app.core.security import PasswordHasher, tokens_match
 from app.schemas.auth import CurrentSession
 from app.services.auth import AuthService
 from app.services.departments import DepartmentService
+from app.services.doctors import DoctorService
 from app.services.password_reset import PasswordResetService
 from app.services.patients import PatientService
 from app.services.registration import RegistrationService
@@ -122,6 +123,12 @@ def get_department_service(
     db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)]
 ) -> DepartmentService:
     return DepartmentService(db, ctx)
+
+
+def get_doctor_service(
+    db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)]
+) -> DoctorService:
+    return DoctorService(db, ctx)
 
 
 def require_user(current: MaybeSession) -> CurrentSession:

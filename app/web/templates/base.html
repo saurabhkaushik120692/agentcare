@@ -18,6 +18,7 @@
         {% endif %}
         {% if current and current.can(Perm.MANAGE_DEPARTMENTS) %}
         <a class="nav-link" href="/admin/departments">Departments</a>
+        <a class="nav-link" href="/admin/doctors">Doctors</a>
         {% endif %}
       </div>
       {# `current` is the signed-in user's CurrentSession, passed by each page's route. #}

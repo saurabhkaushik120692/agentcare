@@ -1,5 +1,6 @@
 {# One page for adding and for changing. `department` is only there when changing. #}
 {% extends "_card.html" %}
+{% from "_active.html" import active_switch %}
 {% from "_fields.html" import field %}
 
 {% set heading = "Edit department" if department else "Add department" %}
@@ -23,20 +24,10 @@
 {% if department %}
 <hr>
 {# Its own form: a form can't be inside another one. #}
-{% if department.is_active %}
-<form method="post" action="{{ address }}/deactivate">
-  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
-  <p class="text-muted">
-    An inactive department is not offered for new requests. Existing requests keep it.
-  </p>
-  <button type="submit" class="btn btn-outline-danger">Deactivate</button>
-</form>
-{% else %}
-<form method="post" action="{{ address }}/reactivate">
-  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
-  <p class="text-muted">This department is inactive, so it is not offered for new requests.</p>
-  <button type="submit" class="btn btn-outline-primary">Reactivate</button>
-</form>
-{% endif %}
+{{ active_switch(address, department.is_active,
+   "An inactive department is not offered for new requests. Existing requests keep it."
+   if department.is_active else
+   "This department is inactive, so it is not offered for new requests.",
+   current.csrf_token) }}
 {% endif %}
 {% endblock %}
