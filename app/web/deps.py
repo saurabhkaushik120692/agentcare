@@ -26,6 +26,7 @@ from app.services.doctors import DoctorService
 from app.services.password_reset import PasswordResetService
 from app.services.patients import PatientService
 from app.services.registration import RegistrationService
+from app.services.request_queue import RequestQueueService
 
 # The form field (and, for fetch()/HTMX calls, the header) carrying the CSRF token.
 CSRF_FIELD = "csrf_token"
@@ -124,6 +125,12 @@ def get_care_request_service(
     db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)]
 ) -> CareRequestService:
     return CareRequestService(db, ctx)
+
+
+def get_request_queue_service(
+    db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)]
+) -> RequestQueueService:
+    return RequestQueueService(db, ctx)
 
 
 def get_department_service(

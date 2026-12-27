@@ -1,7 +1,7 @@
-"""What patients read about the progress of their request.
+"""The words that pages use for steps, statuses and intents.
 
-They should not have to know what "triage" or "escalated" means. Staff pages show the real
-step and status instead.
+Patients should not have to know what "triage" or "escalated" means, so they get their own
+words. Staff see the real step.
 """
 
 from app.models.workflow_states import Intent, RunStatus, Step
@@ -37,3 +37,36 @@ def patient_status(state: RunState, intent: Intent | None) -> str:
     if state.step is Step.SCHEDULING and intent is not None:
         return _SCHEDULING_BY_INTENT.get(intent, _BY_STEP[Step.SCHEDULING])
     return _BY_STEP[state.step]
+
+
+# --- For staff ---
+
+INTENT_LABELS = {
+    Intent.BOOK: "A new appointment",
+    Intent.RESCHEDULE: "Another time for an appointment",
+    Intent.CANCEL: "To cancel an appointment",
+    Intent.DOCUMENTS: "Help with documents",
+}
+
+STEP_LABELS = {
+    Step.TRIAGE: "Triage",
+    Step.SCHEDULING: "Ready for scheduling",
+    Step.DOCUMENTS: "Documents",
+    Step.CONFIRMATION: "Confirmation",
+    Step.FOLLOW_UP: "Follow-up",
+}
+
+_STAFF_STATUS = {
+    RunStatus.ACTIVE: "",
+    RunStatus.WAITING_ON_PATIENT: "waiting for the patient",
+    RunStatus.ESCALATED: "paused",
+    RunStatus.COMPLETED: "finished",
+    RunStatus.CANCELLED: "cancelled",
+    RunStatus.FAILED: "failed",
+}
+
+
+def staff_status(state: RunState) -> str:
+    """The step, and the status unless it is the normal one: "Triage, paused"."""
+    step, status = STEP_LABELS[state.step], _STAFF_STATUS[state.status]
+    return f"{step}, {status}" if status else step

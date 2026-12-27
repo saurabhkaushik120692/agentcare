@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Requests | AgentCare{% endblock %}
+
+{% macro request_list(list) %}
+<div class="list-group shadow-sm">
+  {# list["items"], because list.items could mean a method, as on a dict. #}
+  {% for item in list["items"] %}
+  <a class="list-group-item list-group-item-action" href="/requests/{{ item.id }}">
+    <div class="d-flex justify-content-between gap-3">
+      <div>
+        <strong>{{ item.patient_name }}</strong>
+        {% if item.escalation_reason == "emergency_phrase" %}
+        <span class="badge text-bg-danger">Possible emergency</span>
+        {% elif item.escalation_reason %}
+        <span class="badge text-bg-warning">Paused by staff</span>
+        {% endif %}
+      </div>
+      <small class="text-muted text-nowrap">{{ item.created_at|time_ago }}</small>
+    </div>
+    {% if item.intent %}
+    <div>
+      {{ intent_labels[item.intent] }}
+      {%- if item.department_name %}, {{ item.department_name }}{% endif %}
+    </div>
+    {% endif %}
+    <div class="text-muted text-break">{{ item.description|truncate(200) }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% if list.total > list["items"]|length %}
+<p class="text-muted mt-2">
+  Showing the first {{ list["items"]|length }} of {{ list.total }}. The others move up as these are
+  handled.
+</p>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+{% if notice %}
+<div class="alert alert-success" role="status">{{ notice }}</div>
+{% endif %}
+<h1 class="h3 mb-3">Requests</h1>
+
+{# On top of every tab, so that nobody misses it while working on something else. #}
+{% if queue.escalated.total %}
+<section class="mb-4">
+  <h2 class="h5 text-danger">Needs attention first ({{ queue.escalated.total }})</h2>
+  {{ request_list(queue.escalated) }}
+</section>
+{% endif %}
+
+<nav class="nav nav-pills mb-3" aria-label="Steps">
+  {% for value, label in tabs %}
+  <a class="nav-link{% if value == step %} active{% endif %}" href="/requests?step={{ value }}"
+     {% if value == step %}aria-current="page"{% endif %}>
+    {{ label }} ({{ queue.counts.get(value, 0) }})
+  </a>
+  {% endfor %}
+</nav>
+{% if queue.waiting.total %}
+{{ request_list(queue.waiting) }}
+{% else %}
+<p>Nothing is waiting here.</p>
+{% endif %}
+{% endblock %}
