@@ -20,6 +20,7 @@ Accepted ADRs are not edited. If a decision changes, a new ADR supersedes the ol
 | [0011](0011-login-session-details.md) | Login, session and CSRF details (refines 0004) | Accepted |
 | [0012](0012-registration-activation-email-outbox.md) | Registration, activation links and the email outbox (refines 0004, 0005, 0008) | Accepted |
 | [0013](0013-password-reset.md) | Password reset (refines 0012) | Accepted |
+| [0014](0014-departments-care-requests-triage.md) | Departments, care requests and triage (refines 0005, 0006, 0007) | Accepted |
 
 ## Template
 

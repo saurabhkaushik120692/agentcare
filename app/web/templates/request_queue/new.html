@@ -1,0 +1,19 @@
+{% extends "_card.html" %}
+{% from "_fields.html" import textarea_field %}
+
+{% block title %}New request for {{ patient.full_name }} | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4">New request for {{ patient.full_name }}</h1>
+{# So that staff notice if they opened the wrong one of two people with the same name. #}
+<p class="text-muted">Born {{ patient.date_of_birth.strftime("%d %b %Y") }}</p>
+
+<form method="post" action="/requests/new/{{ patient.id }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+  {{ textarea_field("description", "What does the patient say?", values, errors,
+                    maxlength=max_length, rows=6,
+                    hint="Use their own words. The patient can read this.") }}
+  <button type="submit" class="btn btn-primary">Send request</button>
+  <a class="btn btn-link" href="/patients/{{ patient.id }}">Cancel</a>
+</form>
+{% endblock %}

@@ -25,6 +25,7 @@
     <p class="text-muted">
       Sent {{ care_request.created_at|time_ago }}
       {%- if care_request.department_name %}, with {{ care_request.department_name }}{% endif %}
+      {%- if care_request.by_staff %}. Our staff wrote this down for you.{% endif %}
     </p>
     {# pre-wrap shows the patient's own line breaks. The tag must hold nothing but the text,
        because our line breaks would show as well. #}

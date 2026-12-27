@@ -66,13 +66,16 @@ class WorkflowRunRepository(BaseRepository[WorkflowRun]):
         return await self.db.scalar(query)
 
     async def get_latest(self, care_request_id: int) -> WorkflowRun | None:
-        """The latest run of anyone's request, with the patient loaded. For staff only."""
+        """The latest run of anyone's request, for staff. Also loads who submitted it."""
         query = (
             select(WorkflowRun)
             .where(WorkflowRun.care_request_id == care_request_id)
             .order_by(WorkflowRun.id.desc())
             .limit(1)
-            .options(WITH_REQUEST_AND_PATIENT)
+            .options(
+                WITH_REQUEST_AND_PATIENT,
+                joinedload(WorkflowRun.care_request).joinedload(CareRequest.submitted_by),
+            )
         )
         return await self.db.scalar(query)
 

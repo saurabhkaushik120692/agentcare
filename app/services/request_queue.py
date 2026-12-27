@@ -96,6 +96,11 @@ class RequestQueueService:
             patient=summarize_patient(care_request.patient),
             description=care_request.description,
             created_at=care_request.created_at,
+            submitted_by_staff=(
+                care_request.submitted_by.full_name
+                if care_request.submitted_by_user_id != care_request.patient.user_id
+                else None
+            ),
             status_text=staff_status(state),
             intent=care_request.intent,
             department=DepartmentView.model_validate(department) if department else None,

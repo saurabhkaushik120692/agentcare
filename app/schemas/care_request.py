@@ -47,5 +47,7 @@ class MyRequestDetail(MyRequest):
     is_open: bool
     # The emergency check found something, and nobody has looked at it yet.
     is_emergency: bool
+    # Our staff wrote it down for the patient.
+    by_staff: bool
     # Why our staff cancelled it. None if it is not cancelled, or the patient did it.
     cancel_reason: str | None

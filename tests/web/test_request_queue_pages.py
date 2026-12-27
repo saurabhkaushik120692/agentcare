@@ -64,10 +64,11 @@ async def cardiology(db_session: AsyncSession) -> Department:
 async def test_patients_are_refused(browser: AsyncClient, db_session: AsyncSession) -> None:
     await sign_in(browser, db_session, Role.PATIENT)
 
-    for page in (QUEUE, f"{QUEUE}/1"):
+    for page in (QUEUE, f"{QUEUE}/1", f"{QUEUE}/new/1"):
         assert (await browser.get(page)).status_code == 403
     for action in ACTIONS:
         assert (await post(browser, f"{QUEUE}/1/{action}", version="1")).status_code == 403
+    assert (await post(browser, f"{QUEUE}/new/1", description="x")).status_code == 403
     assert NAV_LINK not in (await browser.get("/")).text
 
 
@@ -87,6 +88,7 @@ async def test_every_form_needs_the_csrf_token(staff_browser: AsyncClient) -> No
     for action in ACTIONS:
         response = await staff_browser.post(f"{QUEUE}/1/{action}", data={"version": "1"})
         assert response.status_code == 403
+    assert (await staff_browser.post(f"{QUEUE}/new/1", data={})).status_code == 403
 
 
 async def test_triage(staff_browser: AsyncClient, run: WorkflowRun, cardiology: Department) -> None:
@@ -270,3 +272,31 @@ async def test_the_note_is_required_and_kept(
     response = await post(staff_browser, address, version="99", **{field: "My long note"})
     assert response.status_code == 409
     assert "My long note</textarea>" in response.text
+
+
+async def test_submit_for_a_patient(staff_browser: AsyncClient, db_session: AsyncSession) -> None:
+    patient = make_profile(make_user("pat@example.com", full_name="Pat Patient"))
+    db_session.add(patient)
+    await db_session.commit()
+    address = f"{QUEUE}/new/{patient.id}"
+    assert f'href="{address}"' in (await staff_browser.get(f"/patients/{patient.id}")).text
+    assert "New request for Pat Patient" in (await staff_browser.get(address)).text
+
+    response = await post(staff_browser, address, description="knee")
+    assert response.status_code == 400
+    assert ">knee</textarea>" in response.text
+
+    response = await post(staff_browser, address, description="My knee hurts after running.")
+    assert response.status_code == 303
+    page = await staff_browser.get(response.headers["location"])
+    assert "Request saved." in page.text
+    assert "written down by Sam Staff" in page.text
+    assert "Complete triage" in page.text
+
+
+async def test_submit_for_an_unknown_patient(staff_browser: AsyncClient) -> None:
+    address = f"{QUEUE}/new/999999"
+
+    assert (await staff_browser.get(address)).status_code == 404
+    response = await post(staff_browser, address, description="My knee hurts after running.")
+    assert response.status_code == 404

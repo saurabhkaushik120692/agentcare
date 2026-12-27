@@ -177,6 +177,68 @@ async def test_the_patients_words_are_stored_only_in_the_request(
     assert "chest" not in str((details, outputs, logged))
 
 
+# --- Staff, for a patient ---
+
+
+@pytest.fixture
+async def staff(db_session: AsyncSession) -> User:
+    user = make_user("staff@example.com", role=Role.STAFF)
+    db_session.add(user)
+    await db_session.commit()
+    return user
+
+
+@pytest.fixture
+def staff_service(db_session: AsyncSession, staff: User) -> CareRequestService:
+    return CareRequestService(db_session, RequestContext(Actor(staff.id, Role.STAFF)))
+
+
+async def test_staff_submit_for_a_patient(
+    db_session: AsyncSession,
+    staff_service: CareRequestService,
+    service: CareRequestService,
+    patient: PatientProfile,
+    staff: User,
+) -> None:
+    request_id = await staff_service.submit_for(patient.id, KNEE)
+
+    request = await db_session.get_one(CareRequest, request_id)
+    assert (request.patient_id, request.submitted_by_user_id) == (patient.id, staff.id)
+    step = (await db_session.scalars(select(WorkflowStep))).one()
+    assert step.actor_user_id == staff.id
+    # It is the patient's own request, like any other. The same text leads to it.
+    assert (await service.get_mine(request_id)).by_staff
+    assert await service.submit(KNEE) == request_id
+
+
+async def test_the_emergency_check_covers_what_staff_write(
+    db_session: AsyncSession, staff_service: CareRequestService, patient: PatientProfile
+) -> None:
+    await staff_service.submit_for(patient.id, EMERGENCY)
+
+    [run] = await runs(db_session)
+    assert run.status is RunStatus.ESCALATED
+
+
+async def test_the_limit_does_not_apply_to_staff(
+    db_session: AsyncSession, staff_service: CareRequestService, patient: PatientProfile
+) -> None:
+    await fill_up(db_session, patient)
+
+    await staff_service.submit_for(patient.id, KNEE)
+
+    assert len(await runs(db_session)) == MAX_OPEN_REQUESTS + 1
+
+
+async def test_only_staff_submit_for_others(
+    service: CareRequestService, staff_service: CareRequestService, patient: PatientProfile
+) -> None:
+    with pytest.raises(PermissionDenied):
+        await service.submit_for(patient.id, KNEE)
+    with pytest.raises(NotFound):
+        await staff_service.submit_for(999_999, KNEE)
+
+
 # --- Follow and cancel ---
 
 
@@ -213,6 +275,7 @@ async def test_the_latest_run_counts(
     assert detail.status_text == "Waiting for an appointment"
     assert detail.department_name == "Cardiology"
     assert detail.is_open
+    assert not detail.by_staff
 
 
 async def test_an_emergency_shows_until_it_is_resolved(service: CareRequestService) -> None:

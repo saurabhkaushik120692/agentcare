@@ -130,6 +130,8 @@ class RequestDetail(BaseModel):
     patient: PatientSummary
     description: str
     created_at: datetime
+    # The staff member who wrote it down. None if the patient sent it.
+    submitted_by_staff: str | None
     status_text: str
     intent: Intent | None
     department: DepartmentView | None

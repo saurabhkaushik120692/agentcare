@@ -9,10 +9,22 @@ from pydantic import ValidationError
 from app.core.errors import AlreadyChanged, DepartmentUnavailable, InvalidMove
 from app.core.permissions import Perm
 from app.models import Step
+from app.models.care_request import DESCRIPTION_MAX_LENGTH
 from app.models.escalation import NOTE_MAX_LENGTH
+from app.schemas.care_request import CareRequestForm
 from app.schemas.request_queue import NoteForm, TriageForm
+from app.services.care_requests import CareRequestService
+from app.services.patients import PatientService
 from app.services.request_queue import RequestQueueService
-from app.web.deps import RowId, SignedIn, get_request_queue_service, require_perm, verify_csrf
+from app.web.deps import (
+    RowId,
+    SignedIn,
+    get_care_request_service,
+    get_patient_service,
+    get_request_queue_service,
+    require_perm,
+    verify_csrf,
+)
 from app.web.forms import field_errors
 from app.web.templating import render_private
 from app.workflow.wording import INTENT_LABELS, STEP_LABELS
@@ -24,6 +36,8 @@ router = APIRouter(
 )
 
 Queue = Annotated[RequestQueueService, Depends(get_request_queue_service)]
+CareRequests = Annotated[CareRequestService, Depends(get_care_request_service)]
+Patients = Annotated[PatientService, Depends(get_patient_service)]
 FormText = Annotated[str, Form()]
 # The version of the run that the page showed, from a hidden field. If it is missing or not
 # a number, someone changed the form by hand, and the general error page will do.
@@ -31,6 +45,7 @@ Version = Annotated[int, Form()]
 
 # The message to show after a redirect: /requests?done=triaged
 DONE_MESSAGES = {
+    "submitted": "Request saved.",
     "triaged": "Triage saved.",
     "paused": "Request paused.",
     "cancelled": "Request cancelled. The patient can read the reason.",
@@ -58,6 +73,50 @@ async def queue_page(
         "notice": DONE_MESSAGES.get(done),
     }
     return render_private(request, "request_queue/list.html", context)
+
+
+# --- Submit for a patient ---
+
+
+@router.get("/new/{patient_id}")
+async def new_page(
+    request: Request, current: SignedIn, patients: Patients, patient_id: RowId
+) -> Response:
+    context: dict[str, Any] = {
+        "current": current,
+        "patient": await patients.get(patient_id),
+        "max_length": DESCRIPTION_MAX_LENGTH,
+        "values": {},
+        "errors": {},
+    }
+    return render_private(request, "request_queue/new.html", context)
+
+
+@router.post("/new/{patient_id}", dependencies=[Depends(verify_csrf)])
+async def submit_for_patient(
+    request: Request,
+    current: SignedIn,
+    patients: Patients,
+    care_requests: CareRequests,
+    patient_id: RowId,
+    description: FormText = "",
+) -> Response:
+    try:
+        form = CareRequestForm(description=description)
+    except ValidationError as exc:
+        context: dict[str, Any] = {
+            "current": current,
+            "patient": await patients.get(patient_id),
+            "max_length": DESCRIPTION_MAX_LENGTH,
+            "values": {"description": description},
+            "errors": field_errors(exc),
+        }
+        return render_private(request, "request_queue/new.html", context, 400)
+    request_id = await care_requests.submit_for(patient_id, form)
+    return RedirectResponse(f"/requests/{request_id}?done=submitted", status_code=303)
+
+
+# --- One request ---
 
 
 @router.get("/{request_id}")

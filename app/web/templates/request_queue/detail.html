@@ -59,7 +59,10 @@
         </p>
         {# As on the patient's page, the tag must hold nothing but the text. #}
         <p class="text-break" style="white-space: pre-wrap">{{ care_request.description }}</p>
-        <p class="text-muted m-0">Sent {{ care_request.created_at|time_ago }}</p>
+        <p class="text-muted m-0">
+          Sent {{ care_request.created_at|time_ago }}
+          {%- if care_request.submitted_by_staff %}, written down by {{ care_request.submitted_by_staff }}{% endif %}
+        </p>
       </div>
     </div>
 
