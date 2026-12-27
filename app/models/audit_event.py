@@ -21,6 +21,14 @@ class AuditAction(StrEnum):
     PATIENT_EMAIL_CORRECTED = "patient_email_corrected"
     ACCOUNT_ACTIVATED = "account_activated"
     PASSWORD_RESET = "password_reset"
+    DEPARTMENT_CREATED = "department_created"
+    DEPARTMENT_CHANGED = "department_changed"
+    DEPARTMENT_DEACTIVATED = "department_deactivated"
+    DEPARTMENT_REACTIVATED = "department_reactivated"
+    DOCTOR_CREATED = "doctor_created"
+    DOCTOR_CHANGED = "doctor_changed"
+    DOCTOR_DEACTIVATED = "doctor_deactivated"
+    DOCTOR_REACTIVATED = "doctor_reactivated"
 
 
 class AuditEvent(Base):

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_active.html" import active_badge %}
+
+{% block title %}Doctors | AgentCare{% endblock %}
+
+{% block content %}
+{% if notice %}
+<div class="alert alert-success" role="status">{{ notice }}</div>
+{% endif %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 m-0">Doctors</h1>
+  <a class="btn btn-outline-primary" href="/admin/doctors/new">Add doctor</a>
+</div>
+
+{% if doctors %}
+<div class="card shadow-sm table-responsive">
+  <table class="table table-hover align-middle m-0">
+    <thead>
+      <tr><th>Name</th><th>Department</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for doctor in doctors %}
+      <tr>
+        <td><a href="/admin/doctors/{{ doctor.id }}">{{ doctor.full_name }}</a></td>
+        <td>
+          {{ doctor.department.name }}
+          {% if not doctor.department.is_active %}
+          <span class="text-muted">(inactive)</span>
+          {% endif %}
+        </td>
+        <td>{{ active_badge(doctor.is_active) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>There are no doctors yet.</p>
+{% endif %}
+{% endblock %}

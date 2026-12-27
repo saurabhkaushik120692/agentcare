@@ -17,6 +17,8 @@ class Perm(StrEnum):
     MANAGE_CARE_REQUESTS = "manage_care_requests"
     # Staff: register walk-in patients, resend their link, correct their email.
     REGISTER_PATIENTS = "register_patients"
+    # Admin: the hospital's departments and doctors.
+    MANAGE_DEPARTMENTS = "manage_departments"
     # Admin: create staff, doctor and admin accounts; deactivate users.
     MANAGE_USERS = "manage_users"
 
@@ -29,8 +31,8 @@ ROLE_PERMS: dict[Role, frozenset[Perm]] = {
     Role.STAFF: _STAFF_PERMS,
     # Doctors have staff permissions for now (agreed in ADR 0004).
     Role.DOCTOR: _STAFF_PERMS,
-    # `|` on sets is union: everything staff can do, plus managing users.
-    Role.ADMIN: _STAFF_PERMS | {Perm.MANAGE_USERS},
+    # `|` on sets is union: everything staff can do, and more.
+    Role.ADMIN: _STAFF_PERMS | {Perm.MANAGE_DEPARTMENTS, Perm.MANAGE_USERS},
 }
 
 

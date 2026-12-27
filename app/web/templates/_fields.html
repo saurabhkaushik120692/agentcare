@@ -5,18 +5,39 @@
 
    `values` holds what was typed before and `errors` the messages, both by field name.
    Extra keyword arguments (autocomplete="tel") become attributes of the <input>. #}
-{% macro field(name, label, values, errors, type="text", hint=None) %}
+{% macro field(name, label, values, errors, type="text", hint=None, required=True) %}
 <div class="mb-3">
   <label for="{{ name }}" class="form-label">{{ label }}</label>
   <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ values.get(name, '') }}"
          class="form-control{% if errors.get(name) %} is-invalid{% endif %}"
          {# Links the input to the text below it, for screen readers. #}
          {% if errors.get(name) or hint %}aria-describedby="{{ name }}-help"{% endif %}
-         {{ kwargs|xmlattr }} required>
+         {{ kwargs|xmlattr }}{% if required %} required{% endif %}>
   {% if errors.get(name) %}
   <div class="invalid-feedback" id="{{ name }}-help">{{ errors[name] }}</div>
   {% elif hint %}
   <div class="form-text" id="{{ name }}-help">{{ hint }}</div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{# A list to choose from. `options` are pairs of value and text: [(1, "Cardiology"), ...] #}
+{% macro select_field(name, label, options, values, errors) %}
+<div class="mb-3">
+  <label for="{{ name }}" class="form-label">{{ label }}</label>
+  <select id="{{ name }}" name="{{ name }}" required
+          class="form-select{% if errors.get(name) %} is-invalid{% endif %}"
+          {% if errors.get(name) %}aria-describedby="{{ name }}-help"{% endif %}>
+    <option value="">Choose…</option>
+    {% for value, text in options %}
+    {# What a form sends is always text, so compare as text: "1", not 1. #}
+    <option value="{{ value }}"{% if value|string == values.get(name, '')|string %} selected{% endif %}>
+      {{- text -}}
+    </option>
+    {% endfor %}
+  </select>
+  {% if errors.get(name) %}
+  <div class="invalid-feedback" id="{{ name }}-help">{{ errors[name] }}</div>
   {% endif %}
 </div>
 {% endmacro %}

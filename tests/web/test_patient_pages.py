@@ -1,18 +1,17 @@
 """Tests for the staff's patient pages, through HTTP like a browser."""
 
 import pytest
-from httpx import AsyncClient, Response
+from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import hash_token, new_token
 from app.models import EmailOutbox, EmailStatus, PatientProfile, Role, User
 from app.services.accounts import EMAIL_COOLDOWN
-from tests.support.factories import make_email, make_profile, make_session, make_user
+from tests.support.factories import make_email, make_profile, make_user
+from tests.support.pages import post, sign_in
 
 pytestmark = pytest.mark.anyio
 
-CSRF_TOKEN = "the-session-csrf-token"
 FORM = {
     "full_name": "Wendy Walkin",
     "email": "wendy@example.com",
@@ -20,15 +19,6 @@ FORM = {
     "phone": "98765 43210",
     "date_of_birth": "1960-06-15",
 }
-
-
-async def sign_in(browser: AsyncClient, db_session: AsyncSession, role: Role) -> None:
-    """Give the browser a session cookie, without going through the login page."""
-    token = new_token()
-    user = make_user(f"{role}@example.com", full_name="Sam Staff", role=role, password_hash="x")
-    db_session.add(make_session(user, token_hash=hash_token(token), csrf_token=CSRF_TOKEN))
-    await db_session.commit()
-    browser.cookies.set("agentcare_session", token)
 
 
 @pytest.fixture
@@ -45,10 +35,6 @@ async def ana(db_session: AsyncSession) -> PatientProfile:
     db_session.add(profile)
     await db_session.commit()
     return profile
-
-
-async def post(browser: AsyncClient, path: str, **form: str) -> Response:
-    return await browser.post(path, data={"csrf_token": CSRF_TOKEN, **form})
 
 
 async def let_cooldown_pass(db_session: AsyncSession) -> None:

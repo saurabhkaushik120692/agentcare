@@ -7,8 +7,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.security import PasswordCheck, PasswordHasher
-from app.models import PatientProfile, Role, User
-from app.seed import DEMO_USERS, SeedError, seed_password, seed_users
+from app.models import Department, Doctor, PatientProfile, Role, User
+from app.seed import (
+    DEMO_DEPARTMENTS,
+    DEMO_USERS,
+    SeedError,
+    seed_departments,
+    seed_password,
+    seed_users,
+)
 from tests.support.passwords import cheap_argon2
 
 PASSWORD = "demo-password-123"
@@ -85,3 +92,29 @@ async def test_seed_gives_only_the_patient_a_profile(db_session: AsyncSession) -
     await seed_users(db_session, hasher, PASSWORD)
 
     assert list(await db_session.scalars(query)) == ["patient@example.com"]
+
+
+@pytest.mark.anyio
+async def test_seed_creates_departments_with_doctors_once(db_session: AsyncSession) -> None:
+    created = await seed_departments(db_session)
+
+    for demo in DEMO_DEPARTMENTS:
+        query = select(Doctor.full_name).join(Doctor.department).where(Department.name == demo.name)
+        assert set(await db_session.scalars(query)) == set(demo.doctors)
+        assert demo.name in created
+
+    assert await seed_departments(db_session) == []
+
+
+@pytest.mark.anyio
+async def test_seed_fills_a_department_that_was_made_by_hand(db_session: AsyncSession) -> None:
+    db_session.add(Department(name="cardiology", is_active=False))
+    await db_session.commit()
+
+    created = await seed_departments(db_session)
+
+    assert "Cardiology" not in created
+    assert "Dr. Meera Nair" in created
+    by_hand = await db_session.scalar(select(Department).where(Department.name == "cardiology"))
+    assert by_hand is not None
+    assert not by_hand.is_active

@@ -1,0 +1,43 @@
+{# One page for adding and for changing. `doctor` is None when adding. #}
+{% extends "_card.html" %}
+{% from "_active.html" import active_switch %}
+{% from "_fields.html" import field, select_field %}
+
+{% set heading = "Edit doctor" if doctor else "Add doctor" %}
+{% set address = "/admin/doctors/" ~ (doctor.id if doctor else "new") %}
+
+{% block title %}{{ heading }} | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4 mb-3">{{ heading }}</h1>
+
+{% if not departments %}
+<p>
+  Every doctor belongs to a department, and there is no active one yet.
+  <a href="/admin/departments/new">Add a department first</a>.
+</p>
+{% else %}
+<form method="post" action="{{ address }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+  {{ field("full_name", "Name", values, errors, autocomplete="off", maxlength=200,
+           hint="As patients will see it, such as “Dr. Meera Nair”.") }}
+  {% set options = [] %}
+  {% for department in departments %}
+  {% set _ = options.append(
+       (department.id, department.name ~ ("" if department.is_active else " (inactive)"))) %}
+  {% endfor %}
+  {{ select_field("department_id", "Department", options, values, errors) }}
+  <button type="submit" class="btn btn-primary">Save</button>
+  <a class="btn btn-link" href="/admin/doctors">Cancel</a>
+</form>
+{% endif %}
+
+{% if doctor %}
+<hr>
+{{ active_switch(address, doctor.is_active,
+   "An inactive doctor is not offered for new appointments."
+   if doctor.is_active else
+   "This doctor is inactive, so they are not offered for new appointments.",
+   current.csrf_token) }}
+{% endif %}
+{% endblock %}

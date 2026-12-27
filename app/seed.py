@@ -3,8 +3,8 @@
     uv run python -m app.seed
 
 Creates one user per role, all with the password in AGENTCARE_SEED_PASSWORD, so you
-can sign in as each role. Safe to run again: anything that already exists is left
-alone. Later steps add departments, doctors and slots here.
+can sign in as each role, and a few departments with doctors. Safe to run again:
+anything that already exists is left alone. Appointment slots will be added here later.
 
 All data is made up. The emails use example.com, a domain reserved for examples, so
 no email the app sends to them can reach a real person.
@@ -20,8 +20,13 @@ from app.core.config import Settings, get_settings
 from app.core.logging_config import configure_logging
 from app.core.security import PasswordHasher
 from app.db.engine import make_engine, make_session_factory
-from app.models import PatientProfile, Role, User
-from app.repositories import PatientProfileRepository, UserRepository
+from app.models import Department, Doctor, PatientProfile, Role, User
+from app.repositories import (
+    DepartmentRepository,
+    DoctorRepository,
+    PatientProfileRepository,
+    UserRepository,
+)
 
 MIN_SEED_PASSWORD_LENGTH = 12
 
@@ -39,6 +44,25 @@ DEMO_USERS = (
     DemoUser("staff@example.com", "Sam Staff", Role.STAFF),
     DemoUser("doctor@example.com", "Dana Doctor", Role.DOCTOR),
     DemoUser("patient@example.com", "Pat Patient", Role.PATIENT, date(1985, 4, 12)),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DemoDepartment:
+    name: str
+    description: str
+    doctors: tuple[str, ...]
+
+
+DEMO_DEPARTMENTS = (
+    DemoDepartment(
+        "General Medicine",
+        "Fever, infections, check-ups, and anything that fits nowhere else",
+        ("Dr. Asha Verma", "Dr. Imran Khan"),
+    ),
+    DemoDepartment("Cardiology", "Heart and blood pressure", ("Dr. Meera Nair", "Dr. Ravi Shah")),
+    DemoDepartment("Orthopaedics", "Bones, joints and muscles", ("Dr. Kabir Rao",)),
+    DemoDepartment("Dermatology", "Skin, hair and nails", ("Dr. Leela Das",)),
 )
 
 
@@ -89,6 +113,30 @@ async def seed_users(db: AsyncSession, hasher: PasswordHasher, password: str) ->
     return created
 
 
+async def seed_departments(db: AsyncSession) -> list[str]:
+    """Create the demo departments and doctors that don't exist yet. Return their names.
+
+    Something you deactivated stays inactive. Something you renamed is created again,
+    because the seed looks for it by name.
+    """
+    departments = DepartmentRepository(db)
+    doctors = DoctorRepository(db)
+    created: list[str] = []
+    for demo in DEMO_DEPARTMENTS:
+        department = await departments.get_by_name(demo.name)
+        if department is None:
+            department = Department(name=demo.name, description=demo.description)
+            departments.add(department)
+            await db.flush()  # INSERT now, so department.id is known below
+            created.append(demo.name)
+        for full_name in demo.doctors:
+            if await doctors.get_by_name(department.id, full_name) is None:
+                doctors.add(Doctor(full_name=full_name, department_id=department.id))
+                created.append(full_name)
+    await db.commit()
+    return created
+
+
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings)
@@ -98,12 +146,14 @@ async def main() -> None:
     try:
         async with make_session_factory(engine)() as db:
             created = await seed_users(db, PasswordHasher(), password)
+            created_departments = await seed_departments(db)
     finally:
         await engine.dispose()
 
     for demo in DEMO_USERS:
         status = "created" if demo.email in created else "already there"
         print(f"{demo.role:<8} {demo.email:<22} {status}")
+    print(f"Departments and doctors created: {', '.join(created_departments) or 'none'}")
     print("Sign in at http://localhost:8000/login with AGENTCARE_SEED_PASSWORD.")
 
 
