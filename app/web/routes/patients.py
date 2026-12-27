@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, Path, Query, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import RedirectResponse, Response
 from pydantic import ValidationError
 
@@ -13,6 +13,7 @@ from app.services.patients import SEARCH_MIN_LENGTH, PatientService
 from app.services.registration import RegistrationService
 from app.web.deps import (
     AppSettings,
+    RowId,
     SignedIn,
     get_patient_service,
     get_registration_service,
@@ -32,8 +33,6 @@ router = APIRouter(
 
 Patients = Annotated[PatientService, Depends(get_patient_service)]
 Registration = Annotated[RegistrationService, Depends(get_registration_service)]
-# The largest value of a Postgres bigint. A larger number can't be anyone's id.
-PatientId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 
 EMAILS_DIFFER = "The two email addresses are not the same."
 
@@ -143,7 +142,7 @@ async def register_walk_in(
 
 @router.get("/{patient_id}")
 async def patient_page(
-    request: Request, current: SignedIn, patients: Patients, patient_id: PatientId, done: str = ""
+    request: Request, current: SignedIn, patients: Patients, patient_id: RowId, done: str = ""
 ) -> Response:
     context = {
         "current": current,
@@ -159,7 +158,7 @@ async def resend_link(
     current: SignedIn,
     patients: Patients,
     registration: Registration,
-    patient_id: PatientId,
+    patient_id: RowId,
 ) -> Response:
     try:
         await registration.resend_activation(patient_id)
@@ -179,7 +178,7 @@ async def correct_email(
     current: SignedIn,
     patients: Patients,
     registration: Registration,
-    patient_id: PatientId,
+    patient_id: RowId,
     email: Annotated[str, Form()] = "",
     email_again: Annotated[str, Form()] = "",
 ) -> Response:

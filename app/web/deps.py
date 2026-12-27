@@ -9,7 +9,7 @@ receive plain objects and never import FastAPI.
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Path, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
@@ -20,6 +20,7 @@ from app.core.permissions import Perm, has_perm
 from app.core.security import PasswordHasher, tokens_match
 from app.schemas.auth import CurrentSession
 from app.services.auth import AuthService
+from app.services.departments import DepartmentService
 from app.services.password_reset import PasswordResetService
 from app.services.patients import PatientService
 from app.services.registration import RegistrationService
@@ -27,6 +28,10 @@ from app.services.registration import RegistrationService
 # The form field (and, for fetch()/HTMX calls, the header) carrying the CSRF token.
 CSRF_FIELD = "csrf_token"
 CSRF_HEADER = "X-CSRF-Token"
+
+# An id in a page's address. The upper limit is the largest Postgres bigint: a larger
+# number can't be anything's id, and asyncpg would refuse to send it.
+RowId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 
 
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
@@ -111,6 +116,12 @@ def get_patient_service(
     db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)]
 ) -> PatientService:
     return PatientService(db, ctx)
+
+
+def get_department_service(
+    db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)]
+) -> DepartmentService:
+    return DepartmentService(db, ctx)
 
 
 def require_user(current: MaybeSession) -> CurrentSession:

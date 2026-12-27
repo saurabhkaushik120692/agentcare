@@ -1,0 +1,42 @@
+{# One page for adding and for changing. `department` is only there when changing. #}
+{% extends "_card.html" %}
+{% from "_fields.html" import field %}
+
+{% set heading = "Edit department" if department else "Add department" %}
+{% set address = "/admin/departments/" ~ (department.id if department else "new") %}
+
+{% block title %}{{ heading }} | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4 mb-3">{{ heading }}</h1>
+
+<form method="post" action="{{ address }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+  {{ field("name", "Name", values, errors, autocomplete="off", maxlength=100) }}
+  {{ field("description", "Description (optional)", values, errors, required=False,
+           autocomplete="off", maxlength=300,
+           hint="Helps staff choose the right department, such as “Heart and blood pressure”.") }}
+  <button type="submit" class="btn btn-primary">Save</button>
+  <a class="btn btn-link" href="/admin/departments">Cancel</a>
+</form>
+
+{% if department %}
+<hr>
+{# Its own form: a form can't be inside another one. #}
+{% if department.is_active %}
+<form method="post" action="{{ address }}/deactivate">
+  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+  <p class="text-muted">
+    An inactive department is not offered for new requests. Existing requests keep it.
+  </p>
+  <button type="submit" class="btn btn-outline-danger">Deactivate</button>
+</form>
+{% else %}
+<form method="post" action="{{ address }}/reactivate">
+  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+  <p class="text-muted">This department is inactive, so it is not offered for new requests.</p>
+  <button type="submit" class="btn btn-outline-primary">Reactivate</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

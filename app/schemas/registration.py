@@ -7,17 +7,16 @@ import phonenumbers
 from email_validator import EmailNotValidError, validate_email
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo
 
+from app.schemas.text import tidy_line
+
 NAME_MAX_LENGTH = 200
 EARLIEST_BIRTH_DATE = date(1900, 1, 1)  # the same limit as the database's CHECK
 
 
 def _tidy_name(value: str) -> str:
-    # split() with no argument splits on any run of spaces, tabs or line breaks.
-    name = " ".join(value.split())
+    name = tidy_line(value, "The name")
     if not name:
         raise ValueError("Enter the patient's full name.")
-    if not name.isprintable():
-        raise ValueError("The name contains characters that can't be used.")
     return name
 
 

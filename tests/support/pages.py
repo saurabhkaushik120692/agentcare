@@ -5,16 +5,19 @@ import re
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
-from httpx import Response
+from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.security import PasswordHasher
+from app.core.security import PasswordHasher, hash_token, new_token
 from app.main import create_app
+from app.models import Role
 from app.web.deps import get_db
+from tests.support.factories import make_session, make_user
 from tests.support.passwords import cheap_argon2
 
 HTML = {"Accept": "text/html"}
+CSRF_TOKEN = "the-session-csrf-token"
 
 
 def make_app(settings: Settings, db_session: AsyncSession) -> FastAPI:
@@ -34,3 +37,17 @@ def hidden_field(page: Response, name: str) -> str:
     match = re.search(rf'name="{name}" value="([^"]*)"', page.text)
     assert match is not None, f"no hidden field {name!r} in the page"
     return html.unescape(match.group(1))
+
+
+async def sign_in(browser: AsyncClient, db_session: AsyncSession, role: Role) -> None:
+    """Give the browser a session cookie, without going through the login page."""
+    token = new_token()
+    user = make_user(f"{role}@example.com", full_name="Sam Staff", role=role, password_hash="x")
+    db_session.add(make_session(user, token_hash=hash_token(token), csrf_token=CSRF_TOKEN))
+    await db_session.commit()
+    browser.cookies.set("agentcare_session", token)
+
+
+async def post(browser: AsyncClient, path: str, **form: str) -> Response:
+    """Send a form as the user from sign_in()."""
+    return await browser.post(path, data={"csrf_token": CSRF_TOKEN, **form})

@@ -17,7 +17,7 @@ from app.core.security import PasswordHasher
 from app.db.engine import make_engine, make_session_factory
 from app.web.errors import register_error_handlers
 from app.web.middleware import RequestIdMiddleware
-from app.web.routes import auth, health, home, password_reset, patients, registration
+from app.web.routes import auth, departments, health, home, password_reset, patients, registration
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -53,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(registration.router)
     app.include_router(password_reset.router)
     app.include_router(patients.router)
+    app.include_router(departments.router)
     app.include_router(home.router)
     register_error_handlers(app)
     # Starlette runs the middleware added last first. Keep this one last, so the

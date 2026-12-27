@@ -109,6 +109,13 @@ class EmailTaken(Conflict):
         self.patient_id = patient_id
 
 
+class NameTaken(Conflict):
+    """Something else already has this name. The message is shown next to the field."""
+
+    code = "name_taken"
+    default_message = "This name is already in use."
+
+
 class ExternalServiceError(AppError):
     """An outside service (email, storage, later the LLM) failed after retries."""
 
