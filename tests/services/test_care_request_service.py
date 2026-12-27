@@ -9,13 +9,14 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.context import Actor, RequestContext
-from app.core.errors import NotFound, PermissionDenied, TooManyOpenRequests
+from app.core.errors import InvalidMove, NotFound, PermissionDenied, TooManyOpenRequests
 from app.db.engine import make_session_factory
 from app.models import (
     AuditEvent,
     CareRequest,
     Escalation,
     EscalationReason,
+    Intent,
     Move,
     PatientProfile,
     Role,
@@ -27,7 +28,13 @@ from app.models import (
 )
 from app.schemas.care_request import CareRequestForm
 from app.services.care_requests import MAX_OPEN_REQUESTS, CareRequestService
-from tests.support.factories import make_care_request, make_profile, make_run, make_user
+from tests.support.factories import (
+    make_care_request,
+    make_department,
+    make_profile,
+    make_run,
+    make_user,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -68,6 +75,12 @@ async def test_only_patients_submit_for_themselves(
 
     with pytest.raises(PermissionDenied):
         await service.submit(KNEE)
+    with pytest.raises(PermissionDenied):
+        await service.list_mine()
+    with pytest.raises(PermissionDenied):
+        await service.get_mine(1)
+    with pytest.raises(PermissionDenied):
+        await service.cancel_mine(1)
 
 
 async def test_submit(
@@ -162,6 +175,79 @@ async def test_the_patients_words_are_stored_only_in_the_request(
     outputs = [step.output for step in await db_session.scalars(select(WorkflowStep))]
     logged = [vars(record) for record in caplog.records]
     assert "chest" not in str((details, outputs, logged))
+
+
+# --- Follow and cancel ---
+
+
+async def test_list_mine_shows_the_newest_first_and_nobody_elses(
+    db_session: AsyncSession, service: CareRequestService
+) -> None:
+    other = make_profile(make_user("other@example.com"))
+    db_session.add(make_run(make_care_request(other)))
+    await db_session.commit()
+    first = await service.submit(KNEE)
+    second = await service.submit(EMERGENCY)
+
+    mine = await service.list_mine()
+
+    assert [(request.id, request.status_text) for request in mine] == [
+        (second, "Being checked by our staff"),
+        (first, "Received"),
+    ]
+
+
+async def test_the_latest_run_counts(
+    db_session: AsyncSession, service: CareRequestService, patient: PatientProfile
+) -> None:
+    request = make_care_request(
+        patient, intent=Intent.BOOK, department=make_department("Cardiology")
+    )
+    db_session.add(make_run(request, status=RunStatus.FAILED))
+    await db_session.flush()
+    db_session.add(make_run(request, current_step=Step.SCHEDULING))
+    await db_session.commit()
+
+    assert len(await service.list_mine()) == 1
+    detail = await service.get_mine(request.id)
+    assert detail.status_text == "Waiting for an appointment"
+    assert detail.department_name == "Cardiology"
+    assert detail.is_open
+
+
+async def test_an_emergency_shows_until_it_is_resolved(service: CareRequestService) -> None:
+    request_id = await service.submit(EMERGENCY)
+    assert (await service.get_mine(request_id)).is_emergency
+
+    await service.cancel_mine(request_id)
+
+    assert not (await service.get_mine(request_id)).is_emergency
+
+
+async def test_cancel(db_session: AsyncSession, service: CareRequestService) -> None:
+    request_id = await service.submit(KNEE)
+
+    await service.cancel_mine(request_id)
+
+    detail = await service.get_mine(request_id)
+    assert (detail.status_text, detail.is_open) == ("Cancelled", False)
+    with pytest.raises(InvalidMove):
+        await service.cancel_mine(request_id)
+
+
+async def test_somebody_elses_request_is_not_found(
+    db_session: AsyncSession, service: CareRequestService
+) -> None:
+    run = make_run(make_care_request(make_profile(make_user("other@example.com"))))
+    db_session.add(run)
+    await db_session.commit()
+
+    for request_id in (run.care_request_id, 999_999):
+        with pytest.raises(NotFound):
+            await service.get_mine(request_id)
+        with pytest.raises(NotFound):
+            await service.cancel_mine(request_id)
+    assert run.status is RunStatus.ACTIVE
 
 
 # --- A double click ---

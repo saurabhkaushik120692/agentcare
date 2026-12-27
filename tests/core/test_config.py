@@ -181,3 +181,11 @@ def test_phone_region_must_be_a_two_letter_code(monkeypatch: pytest.MonkeyPatch)
 
     with pytest.raises(ValidationError):
         load_settings()
+
+
+@pytest.mark.parametrize("number", ["", "call us", "112 or 108"])
+def test_emergency_number_must_be_a_number(monkeypatch: pytest.MonkeyPatch, number: str) -> None:
+    monkeypatch.setenv("AGENTCARE_EMERGENCY_NUMBER", number)
+
+    with pytest.raises(ValidationError):
+        load_settings()

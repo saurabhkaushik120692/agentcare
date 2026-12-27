@@ -1,6 +1,7 @@
-"""What a patient writes to ask for care."""
+"""What a patient writes to ask for care, and what they see of it afterwards."""
 
 import unicodedata
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict
@@ -30,3 +31,25 @@ class CareRequestForm(BaseModel):
 
     # The lengths are checked in the validator, after tidying, so there is no Field() here.
     description: Annotated[str, AfterValidator(_tidy_description)]
+
+
+class MyRequest(BaseModel):
+    """One line in the patient's own list."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    description: str
+    created_at: datetime
+    # In plain words: see app/workflow/wording.py.
+    status_text: str
+
+
+class MyRequestDetail(MyRequest):
+    """The page of one request."""
+
+    department_name: str | None
+    # Not over yet, so it can be cancelled.
+    is_open: bool
+    # The emergency check found something, and nobody has looked at it yet.
+    is_emergency: bool

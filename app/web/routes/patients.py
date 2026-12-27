@@ -21,7 +21,7 @@ from app.web.deps import (
     verify_csrf,
 )
 from app.web.forms import field_errors
-from app.web.templating import templates
+from app.web.templating import render_private
 
 # The permission is on the router, so it covers every route below, and a route added
 # later can't forget it.
@@ -45,21 +45,6 @@ DONE_MESSAGES = {
 }
 
 
-def render(
-    request: Request, template: str, context: dict[str, Any], status_code: int = 200
-) -> Response:
-    """Render a page that shows patients' data."""
-    return templates.TemplateResponse(
-        request,
-        template,
-        context,
-        status_code=status_code,
-        # Front-desk computers are shared. Without this, the Back button could show a
-        # patient's page from the browser's cache after signing out.
-        headers={"Cache-Control": "no-store"},
-    )
-
-
 def same_email(first: str, second: str) -> bool:
     return first.strip().casefold() == second.strip().casefold()
 
@@ -81,7 +66,7 @@ async def search_page(
         "min_length": SEARCH_MIN_LENGTH,
         "result": await patients.search(q),
     }
-    return render(request, "patients/search.html", context)
+    return render_private(request, "patients/search.html", context)
 
 
 # --- Register a walk-in ---
@@ -92,7 +77,7 @@ async def search_page(
 @router.get("/new")
 async def new_patient_page(request: Request, current: SignedIn) -> Response:
     context: dict[str, Any] = {"current": current, "values": {}, "errors": {}}
-    return render(request, "patients/new.html", context)
+    return render_private(request, "patients/new.html", context)
 
 
 @router.post("/new", dependencies=[Depends(verify_csrf)])
@@ -127,13 +112,13 @@ async def register_walk_in(
     if not same_email(email, email_again):
         errors["email_again"] = EMAILS_DIFFER
     if details is None or errors:
-        return render(request, "patients/new.html", {**context, "errors": errors}, 400)
+        return render_private(request, "patients/new.html", {**context, "errors": errors}, 400)
 
     try:
         patient_id = await registration.register_walk_in(details)
     except EmailTaken as exc:
         context |= {"errors": {"email": exc.message}, "existing_patient_id": exc.patient_id}
-        return render(request, "patients/new.html", context, 409)
+        return render_private(request, "patients/new.html", context, 409)
     return RedirectResponse(f"/patients/{patient_id}?done=registered", status_code=303)
 
 
@@ -149,7 +134,7 @@ async def patient_page(
         "patient": await patients.get(patient_id),
         "notice": DONE_MESSAGES.get(done),
     }
-    return render(request, "patients/detail.html", context)
+    return render_private(request, "patients/detail.html", context)
 
 
 @router.post("/{patient_id}/resend", dependencies=[Depends(verify_csrf)])
@@ -168,7 +153,7 @@ async def resend_link(
             "patient": await patients.get(patient_id),
             "error": exc.message,
         }
-        return render(request, "patients/detail.html", context, 409)
+        return render_private(request, "patients/detail.html", context, 409)
     return RedirectResponse(f"/patients/{patient_id}?done=resent", status_code=303)
 
 
@@ -196,7 +181,7 @@ async def correct_email(
         errors["email_again"] = EMAILS_DIFFER
     if correction is None or errors:
         context |= {"patient": await patients.get(patient_id), "errors": errors}
-        return render(request, "patients/detail.html", context, 400)
+        return render_private(request, "patients/detail.html", context, 400)
 
     try:
         await registration.correct_email(patient_id, correction.email)
@@ -206,8 +191,8 @@ async def correct_email(
             "errors": {"email": exc.message},
             "existing_patient_id": exc.patient_id,
         }
-        return render(request, "patients/detail.html", context, 409)
+        return render_private(request, "patients/detail.html", context, 409)
     except Conflict as exc:
         context |= {"patient": await patients.get(patient_id), "error": exc.message}
-        return render(request, "patients/detail.html", context, 409)
+        return render_private(request, "patients/detail.html", context, 409)
     return RedirectResponse(f"/patients/{patient_id}?done=corrected", status_code=303)

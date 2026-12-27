@@ -41,3 +41,19 @@
   {% endif %}
 </div>
 {% endmacro %}
+
+{# A box for longer text. <textarea> has no value attribute: its text goes between the tags. #}
+{% macro textarea_field(name, label, values, errors, hint=None) %}
+<div class="mb-3">
+  <label for="{{ name }}" class="form-label">{{ label }}</label>
+  <textarea id="{{ name }}" name="{{ name }}" required
+            class="form-control{% if errors.get(name) %} is-invalid{% endif %}"
+            {% if errors.get(name) or hint %}aria-describedby="{{ name }}-help"{% endif %}
+            {{ kwargs|xmlattr }}>{{ values.get(name, '') }}</textarea>
+  {% if errors.get(name) %}
+  <div class="invalid-feedback" id="{{ name }}-help">{{ errors[name] }}</div>
+  {% elif hint %}
+  <div class="form-text" id="{{ name }}-help">{{ hint }}</div>
+  {% endif %}
+</div>
+{% endmacro %}

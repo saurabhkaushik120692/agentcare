@@ -1,4 +1,4 @@
-"""Submitting a care request, for patients."""
+"""Submitting and following care requests, for patients."""
 
 import logging
 
@@ -7,15 +7,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.context import RequestContext
 from app.core.errors import NotFound, TooManyOpenRequests
 from app.core.permissions import Perm
-from app.models import CareRequest, EscalationReason
-from app.repositories import CareRequestRepository, PatientProfileRepository, UserRepository
-from app.schemas.care_request import CareRequestForm
+from app.models import FINAL_STATUSES, CareRequest, EscalationReason, Move, WorkflowRun
+from app.repositories import (
+    CareRequestRepository,
+    EscalationRepository,
+    PatientProfileRepository,
+    UserRepository,
+    WorkflowRunRepository,
+)
+from app.schemas.care_request import CareRequestForm, MyRequest, MyRequestDetail
 from app.services import workflow
+from app.workflow.rules import RunState
 from app.workflow.safety import sounds_like_emergency
+from app.workflow.wording import patient_status
 
 logger = logging.getLogger(__name__)
 
 MAX_OPEN_REQUESTS = 5
+
+
+def summarize(run: WorkflowRun) -> MyRequest:
+    care_request = run.care_request
+    return MyRequest(
+        id=care_request.id,
+        description=care_request.description,
+        created_at=care_request.created_at,
+        status_text=patient_status(RunState(run.current_step, run.status), care_request.intent),
+    )
 
 
 class CareRequestService:
@@ -25,6 +43,8 @@ class CareRequestService:
         self.requests = CareRequestRepository(db)
         self.profiles = PatientProfileRepository(db)
         self.users = UserRepository(db)
+        self.runs = WorkflowRunRepository(db)
+        self.escalations = EscalationRepository(db)
 
     async def submit(self, form: CareRequestForm) -> int:
         """Save the signed-in patient's request and return its id.
@@ -69,3 +89,35 @@ class CareRequestService:
             extra={"care_request_id": care_request.id, "escalated": emergency},
         )
         return care_request.id
+
+    async def list_mine(self) -> list[MyRequest]:
+        """The signed-in patient's requests, the newest first."""
+        actor = self.ctx.require(Perm.SUBMIT_CARE_REQUEST)
+        return [summarize(run) for run in await self.runs.list_latest_for_user(actor.user_id)]
+
+    async def get_mine(self, request_id: int) -> MyRequestDetail:
+        """Raises NotFound, also if the request is somebody else's."""
+        run = await self._load_mine(request_id)
+        department = run.care_request.department
+        escalation = await self.escalations.get_open(run.id)
+        return MyRequestDetail(
+            **summarize(run).model_dump(),
+            department_name=department.name if department else None,
+            is_open=run.status not in FINAL_STATUSES,
+            is_emergency=escalation is not None
+            and escalation.reason is EscalationReason.EMERGENCY_PHRASE,
+        )
+
+    async def cancel_mine(self, request_id: int) -> None:
+        """Raises NotFound, InvalidMove if it is over already, or AlreadyChanged."""
+        run = await self._load_mine(request_id)
+        # No version: the patient wants to cancel, whatever staff did a minute ago.
+        await workflow.transition(self.db, self.ctx, run, Move.CANCEL, seen_version=None)
+        await self.db.commit()
+
+    async def _load_mine(self, request_id: int) -> WorkflowRun:
+        actor = self.ctx.require(Perm.SUBMIT_CARE_REQUEST)
+        run = await self.runs.get_latest_for_user(request_id, actor.user_id)
+        if run is None:
+            raise NotFound("We could not find this request.")
+        return run
