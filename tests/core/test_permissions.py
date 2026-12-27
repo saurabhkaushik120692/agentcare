@@ -23,11 +23,13 @@ def test_every_role_has_an_entry() -> None:
         (Role.STAFF, Perm.REGISTER_PATIENTS, True),
         (Role.STAFF, Perm.MANAGE_DEPARTMENTS, False),
         (Role.STAFF, Perm.MANAGE_USERS, False),
+        (Role.STAFF, Perm.MANAGE_SLOTS, False),
         (Role.DOCTOR, Perm.MANAGE_CARE_REQUESTS, True),
         (Role.DOCTOR, Perm.MANAGE_USERS, False),
         (Role.ADMIN, Perm.MANAGE_CARE_REQUESTS, True),
         (Role.ADMIN, Perm.REGISTER_PATIENTS, True),
         (Role.ADMIN, Perm.MANAGE_DEPARTMENTS, True),
+        (Role.ADMIN, Perm.MANAGE_SLOTS, True),
         (Role.ADMIN, Perm.MANAGE_USERS, True),
     ],
 )

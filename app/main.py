@@ -18,6 +18,7 @@ from app.db.engine import make_engine, make_session_factory
 from app.web.errors import register_error_handlers
 from app.web.middleware import RequestIdMiddleware
 from app.web.routes import (
+    appointment_slots,
     auth,
     departments,
     doctors,
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(request_queue.router)
     app.include_router(departments.router)
     app.include_router(doctors.router)
+    app.include_router(appointment_slots.router)
     app.include_router(home.router)
     register_error_handlers(app)
     # Starlette runs the middleware added last first. Keep this one last, so the

@@ -1,5 +1,8 @@
 """Tests for the development seed script."""
 
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import delete, select
@@ -7,13 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.security import PasswordCheck, PasswordHasher
-from app.models import Department, Doctor, PatientProfile, Role, User
+from app.models import AppointmentSlot, Department, Doctor, PatientProfile, Role, User
 from app.seed import (
     DEMO_DEPARTMENTS,
     DEMO_USERS,
     SeedError,
     seed_departments,
     seed_password,
+    seed_slots,
     seed_users,
 )
 from tests.support.passwords import cheap_argon2
@@ -118,3 +122,25 @@ async def test_seed_fills_a_department_that_was_made_by_hand(db_session: AsyncSe
     by_hand = await db_session.scalar(select(Department).where(Department.name == "cardiology"))
     assert by_hand is not None
     assert not by_hand.is_active
+
+
+@pytest.mark.anyio
+async def test_seed_gives_slots_to_active_demo_doctors_once(db_session: AsyncSession) -> None:
+    zone = ZoneInfo("Asia/Kolkata")
+    await seed_departments(db_session)
+    leela = await db_session.scalar(select(Doctor).where(Doctor.full_name == "Dr. Leela Das"))
+    assert leela is not None
+    leela.is_active = False
+    db_session.add(Doctor(full_name="Dr. By Hand", department_id=leela.department_id))
+    await db_session.commit()
+
+    # Five doctors, ten weekdays, six slots each morning.
+    assert await seed_slots(db_session, zone) == 5 * 10 * 6
+
+    slots = list(await db_session.scalars(select(AppointmentSlot)))
+    assert all(slot.starts_at > datetime.now(UTC) for slot in slots)
+    assert min(slot.starts_at.astimezone(zone).hour for slot in slots) == 9
+    # A withdrawn slot does not come back.
+    slots[0].withdrawn_at = datetime.now(UTC)
+    await db_session.commit()
+    assert await seed_slots(db_session, zone) == 0

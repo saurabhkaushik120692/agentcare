@@ -19,6 +19,7 @@ from app.core.logging_config import request_id_var
 from app.core.permissions import Perm, has_perm
 from app.core.security import PasswordHasher, tokens_match
 from app.schemas.auth import CurrentSession
+from app.services.appointment_slots import AppointmentSlotService
 from app.services.auth import AuthService
 from app.services.care_requests import CareRequestService
 from app.services.departments import DepartmentService
@@ -143,6 +144,12 @@ def get_doctor_service(
     db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)]
 ) -> DoctorService:
     return DoctorService(db, ctx)
+
+
+def get_appointment_slot_service(
+    db: DbSession, ctx: Annotated[RequestContext, Depends(get_ctx)], settings: AppSettings
+) -> AppointmentSlotService:
+    return AppointmentSlotService(db, ctx, settings.clinic_time_zone)
 
 
 def require_user(current: MaybeSession) -> CurrentSession:

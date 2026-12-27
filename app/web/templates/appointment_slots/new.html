@@ -1,0 +1,53 @@
+{% extends "_card.html" %}
+{% from "_fields.html" import field, select_field %}
+
+{% set address = "/admin/doctors/" ~ doctor.id ~ "/slots" %}
+
+{% block title %}Add slots for {{ doctor.full_name }} | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4">Add slots for {{ doctor.full_name }}</h1>
+
+{% if not (doctor.is_active and doctor.department.is_active) %}
+<p>
+  This doctor or their department is inactive, so they can't be booked.
+  <a href="/admin/doctors/{{ doctor.id }}">Edit the doctor</a>.
+</p>
+{% else %}
+<p class="text-muted">
+  Slots that overlap an existing one are skipped. Times are in the {{ zone }} time zone.
+</p>
+<form method="post" action="{{ address }}/new" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+  <div class="row">
+    <div class="col">{{ field("first_day", "First day", values, errors, type="date") }}</div>
+    <div class="col">{{ field("last_day", "Last day", values, errors, type="date") }}</div>
+  </div>
+
+  {# A fieldset ties the boxes to their common label. #}
+  <fieldset class="mb-3"{% if errors.weekdays %} aria-describedby="weekdays-help"{% endif %}>
+    <legend class="form-label fs-6">Weekdays</legend>
+    {% for name in weekdays %}
+    {% set value = loop.index0|string %}
+    <div class="form-check form-check-inline">
+      <input type="checkbox" id="weekday-{{ value }}" name="weekdays" value="{{ value }}"
+             class="form-check-input{% if errors.weekdays %} is-invalid{% endif %}"
+             {% if value in values.weekdays %}checked{% endif %}>
+      <label for="weekday-{{ value }}" class="form-check-label">{{ name }}</label>
+    </div>
+    {% endfor %}
+    {% if errors.weekdays %}
+    <div class="text-danger small" id="weekdays-help">{{ errors.weekdays }}</div>
+    {% endif %}
+  </fieldset>
+
+  <div class="row">
+    <div class="col">{{ field("from_time", "From", values, errors, type="time") }}</div>
+    <div class="col">{{ field("to_time", "Until", values, errors, type="time") }}</div>
+  </div>
+  {{ select_field("minutes", "Length of each slot", lengths, values, errors) }}
+  <button type="submit" class="btn btn-primary">Add slots</button>
+  <a class="btn btn-link" href="{{ address }}">Cancel</a>
+</form>
+{% endif %}
+{% endblock %}

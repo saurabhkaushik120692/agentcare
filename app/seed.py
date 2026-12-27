@@ -3,8 +3,8 @@
     uv run python -m app.seed
 
 Creates one user per role, all with the password in AGENTCARE_SEED_PASSWORD, so you
-can sign in as each role, and a few departments with doctors. Safe to run again:
-anything that already exists is left alone. Appointment slots will be added here later.
+can sign in as each role, and a few departments with doctors who have free slots in the next two
+weeks. Safe to run again: anything that already exists is left alone.
 
 All data is made up. The emails use example.com, a domain reserved for examples, so
 no email the app sends to them can reach a real person.
@@ -12,7 +12,8 @@ no email the app sends to them can reach a real person.
 
 import asyncio
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,11 +23,14 @@ from app.core.security import PasswordHasher
 from app.db.engine import make_engine, make_session_factory
 from app.models import Department, Doctor, PatientProfile, Role, User
 from app.repositories import (
+    AppointmentSlotRepository,
     DepartmentRepository,
     DoctorRepository,
     PatientProfileRepository,
     UserRepository,
 )
+from app.schemas.appointment_slot import SlotSeriesForm
+from app.services.appointment_slots import slot_times
 
 MIN_SEED_PASSWORD_LENGTH = 12
 
@@ -137,6 +141,40 @@ async def seed_departments(db: AsyncSession) -> list[str]:
     return created
 
 
+async def seed_slots(db: AsyncSession, zone: ZoneInfo) -> int:
+    """Give the demo doctors slots for the next two weeks. Return how many were added.
+
+    Only doctors without any upcoming slot get them, so one that you withdrew does not come
+    back. When the slots have run out, run the seed again.
+    """
+    slots = AppointmentSlotRepository(db)
+    today = datetime.now(zone).date()
+    # From tomorrow, so that no slot has started yet, on Monday to Friday.
+    mornings = SlotSeriesForm.model_validate(
+        {
+            "first_day": today + timedelta(days=1),
+            "last_day": today + timedelta(days=14),
+            "weekdays": [0, 1, 2, 3, 4],
+            "from_time": "09:00",
+            "to_time": "12:00",
+            "minutes": 30,
+        }
+    )
+    times = list(slot_times(mornings, zone))
+    demo_names = {name for demo in DEMO_DEPARTMENTS for name in demo.doctors}
+    now = datetime.now(UTC)
+    added = 0
+    for doctor in await DoctorRepository(db).list_all():
+        if (
+            doctor.full_name in demo_names
+            and doctor.is_active
+            and not await slots.list_open(doctor.id, now, now + timedelta(days=365))
+        ):
+            added += await slots.add_free(doctor.id, times)
+    await db.commit()
+    return added
+
+
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings)
@@ -147,6 +185,7 @@ async def main() -> None:
         async with make_session_factory(engine)() as db:
             created = await seed_users(db, PasswordHasher(), password)
             created_departments = await seed_departments(db)
+            added_slots = await seed_slots(db, settings.clinic_time_zone)
     finally:
         await engine.dispose()
 
@@ -154,6 +193,7 @@ async def main() -> None:
         status = "created" if demo.email in created else "already there"
         print(f"{demo.role:<8} {demo.email:<22} {status}")
     print(f"Departments and doctors created: {', '.join(created_departments) or 'none'}")
+    print(f"Appointment slots added: {added_slots}")
     print("Sign in at http://localhost:8000/login with AGENTCARE_SEED_PASSWORD.")
 
 

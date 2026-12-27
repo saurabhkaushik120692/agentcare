@@ -17,7 +17,7 @@
 <div class="card shadow-sm table-responsive">
   <table class="table table-hover align-middle m-0">
     <thead>
-      <tr><th>Name</th><th>Department</th><th>Status</th></tr>
+      <tr><th>Name</th><th>Department</th><th>Status</th><th></th></tr>
     </thead>
     <tbody>
       {% for doctor in doctors %}
@@ -30,6 +30,12 @@
           {% endif %}
         </td>
         <td>{{ active_badge(doctor.is_active) }}</td>
+        <td>
+          {% if current.can(Perm.MANAGE_SLOTS) %}
+          <a href="/admin/doctors/{{ doctor.id }}/slots"
+             aria-label="Slots of {{ doctor.full_name }}">Slots</a>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>

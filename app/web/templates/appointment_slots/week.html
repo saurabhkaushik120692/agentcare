@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% set doctor = week.doctor %}
+{% set address = "/admin/doctors/" ~ doctor.id ~ "/slots" %}
+
+{% block title %}Slots of {{ doctor.full_name }} | AgentCare{% endblock %}
+
+{% block content %}
+{% if notice %}
+<div class="alert alert-success" role="status">{{ notice }}</div>
+{% endif %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h3 m-0">Slots of {{ doctor.full_name }}</h1>
+    <p class="text-muted m-0">{{ doctor.department.name }}</p>
+  </div>
+  <a class="btn btn-outline-primary" href="{{ address }}/new">Add slots</a>
+</div>
+
+{% if not (doctor.is_active and doctor.department.is_active) %}
+<div class="alert alert-warning">
+  This doctor or their department is inactive, so these slots are not offered.
+</div>
+{% endif %}
+
+<nav class="d-flex justify-content-between align-items-center mb-3" aria-label="Weeks">
+  <a href="{{ address }}?week={{ previous_week }}">Previous week</a>
+  <strong>
+    {{ week.days[0].day.strftime("%d %b %Y") }} to {{ week.days[-1].day.strftime("%d %b %Y") }}
+  </strong>
+  <a href="{{ address }}?week={{ next_week }}">Next week</a>
+</nav>
+
+{% for day in week.days if day.slots %}
+<section class="card shadow-sm mb-3">
+  <h2 class="card-header h6 m-0">{{ day.day.strftime("%A, %d %b") }}</h2>
+  <ul class="list-group list-group-flush">
+    {% for slot in day.slots %}
+    {% set times = slot.starts_at.strftime("%H:%M") ~ " to " ~ slot.ends_at.strftime("%H:%M") %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      {{ times }}
+      {% if slot.has_started %}
+      <span class="text-muted">Started</span>
+      {% else %}
+      <form method="post" action="{{ address }}/{{ slot.id }}/withdraw" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+        {# The label is for screen readers, where a list of equal buttons says nothing. #}
+        <button type="submit" class="btn btn-outline-danger btn-sm"
+                aria-label="Withdraw {{ day.day.strftime('%A') }} {{ times }}">Withdraw</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p>There are no slots in this week.</p>
+{% endfor %}
+<p><a href="/admin/doctors">Back to doctors</a></p>
+{% endblock %}

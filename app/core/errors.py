@@ -123,6 +123,27 @@ class DepartmentUnavailable(Conflict):
     default_message = "This department is not available. Choose another one."
 
 
+class DoctorUnavailable(Conflict):
+    """The doctor or their department is inactive, so they can't be booked."""
+
+    code = "doctor_unavailable"
+    default_message = "This doctor or their department is inactive."
+
+
+class InvalidPeriod(AppError):  # noqa: N818
+    """New slots must be in the near future. An older or a very late day is a typing mistake."""
+
+    code = "invalid_period"
+    default_message = "Choose days between today and a year from now."
+
+
+class SlotStarted(Conflict):
+    """The time of the slot has come, so it can't be changed any more."""
+
+    code = "slot_started"
+    default_message = "This slot has already started."
+
+
 class AlreadyChanged(Conflict):
     """Someone else changed the record after the user opened the page."""
 
