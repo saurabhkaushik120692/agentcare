@@ -13,6 +13,12 @@
       <div class="d-flex align-items-center gap-3">
         <a class="navbar-brand m-0" href="/">AgentCare</a>
         {# Hiding the link is a courtesy. The route itself checks the permission. #}
+        {% if current and current.can(Perm.SUBMIT_CARE_REQUEST) %}
+        <a class="nav-link" href="/my/requests">My requests</a>
+        {% endif %}
+        {% if current and current.can(Perm.MANAGE_CARE_REQUESTS) %}
+        <a class="nav-link" href="/requests">Requests</a>
+        {% endif %}
         {% if current and current.can(Perm.REGISTER_PATIENTS) %}
         <a class="nav-link" href="/patients">Patients</a>
         {% endif %}

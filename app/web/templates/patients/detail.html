@@ -15,6 +15,9 @@
 <div class="d-flex align-items-center gap-3 mb-3">
   <h1 class="h3 m-0">{{ patient.full_name }}</h1>
   {{ status_badge(patient.status) }}
+  {% if current.can(Perm.MANAGE_CARE_REQUESTS) %}
+  <a class="btn btn-primary ms-auto" href="/requests/new/{{ patient.id }}">New request</a>
+  {% endif %}
 </div>
 
 <div class="row g-4">

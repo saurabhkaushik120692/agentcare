@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     # The country of phone numbers typed without a country code, as a two-letter code.
     default_phone_region: str = Field(default="IN", pattern="^[A-Z]{2}$")
 
+    # The number we tell patients to call in an emergency. 112 is India's.
+    emergency_number: str = Field(default="112", pattern="^[0-9]{2,15}$")
+
     # Outgoing email over SMTP (ADR 0009). The defaults reach a local Mailpit, except
     # that encryption is on unless turned off, for the same reason as cookie_secure.
     smtp_host: str = "localhost"

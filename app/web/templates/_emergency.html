@@ -1,0 +1,5 @@
+{# A macro, so that every page says the same thing. `tel:` makes the number tappable on a
+   phone. #}
+{% macro emergency_link(number) %}
+<a class="alert-link" href="tel:{{ number }}">{{ number }}</a>
+{% endmacro %}

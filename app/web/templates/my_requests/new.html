@@ -1,0 +1,30 @@
+{% extends "_card.html" %}
+{% from "_emergency.html" import emergency_link %}
+{% from "_fields.html" import textarea_field %}
+
+{% block title %}New request | AgentCare{% endblock %}
+
+{% block card %}
+<h1 class="h4 mb-3">What do you need?</h1>
+
+{# Everyone sees this. The phrase check in app/workflow/safety.py can't catch everything. #}
+<div class="alert alert-warning" role="note">
+  <strong>In an emergency, call {{ emergency_link(emergency_number) }} now.</strong>
+  We do not read requests around the clock.
+</div>
+
+{% if error %}
+<div class="alert alert-danger" role="alert">
+  {{ error }} <a class="alert-link" href="/my/requests">See your requests</a>
+</div>
+{% endif %}
+
+<form method="post" action="/my/requests/new" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+  {{ textarea_field("description", "Describe it in your own words", values, errors,
+                    maxlength=max_length, rows=6,
+                    hint="For example: “I would like to see a heart doctor next week.”") }}
+  <button type="submit" class="btn btn-primary">Send request</button>
+  <a class="btn btn-link" href="/my/requests">Cancel</a>
+</form>
+{% endblock %}

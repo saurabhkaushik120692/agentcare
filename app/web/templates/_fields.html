@@ -22,12 +22,12 @@
 {% endmacro %}
 
 {# A list to choose from. `options` are pairs of value and text: [(1, "Cardiology"), ...] #}
-{% macro select_field(name, label, options, values, errors) %}
+{% macro select_field(name, label, options, values, errors, hint=None, required=True) %}
 <div class="mb-3">
   <label for="{{ name }}" class="form-label">{{ label }}</label>
-  <select id="{{ name }}" name="{{ name }}" required
+  <select id="{{ name }}" name="{{ name }}"{% if required %} required{% endif %}
           class="form-select{% if errors.get(name) %} is-invalid{% endif %}"
-          {% if errors.get(name) %}aria-describedby="{{ name }}-help"{% endif %}>
+          {% if errors.get(name) or hint %}aria-describedby="{{ name }}-help"{% endif %}>
     <option value="">Choose…</option>
     {% for value, text in options %}
     {# What a form sends is always text, so compare as text: "1", not 1. #}
@@ -38,6 +38,24 @@
   </select>
   {% if errors.get(name) %}
   <div class="invalid-feedback" id="{{ name }}-help">{{ errors[name] }}</div>
+  {% elif hint %}
+  <div class="form-text" id="{{ name }}-help">{{ hint }}</div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{# A box for longer text. <textarea> has no value attribute: its text goes between the tags. #}
+{% macro textarea_field(name, label, values, errors, hint=None) %}
+<div class="mb-3">
+  <label for="{{ name }}" class="form-label">{{ label }}</label>
+  <textarea id="{{ name }}" name="{{ name }}" required
+            class="form-control{% if errors.get(name) %} is-invalid{% endif %}"
+            {% if errors.get(name) or hint %}aria-describedby="{{ name }}-help"{% endif %}
+            {{ kwargs|xmlattr }}>{{ values.get(name, '') }}</textarea>
+  {% if errors.get(name) %}
+  <div class="invalid-feedback" id="{{ name }}-help">{{ errors[name] }}</div>
+  {% elif hint %}
+  <div class="form-text" id="{{ name }}-help">{{ hint }}</div>
   {% endif %}
 </div>
 {% endmacro %}

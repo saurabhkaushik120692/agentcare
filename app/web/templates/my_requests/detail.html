@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_emergency.html" import emergency_link %}
+
+{% block title %}My request | AgentCare{% endblock %}
+
+{% block content %}
+{% if care_request.is_emergency %}
+<div class="alert alert-danger" role="alert">
+  <h2 class="h4">Is this an emergency? Call {{ emergency_link(emergency_number) }} now.</h2>
+  Your message mentions something that may need help right away. Please don't wait for our
+  reply. We have put your request first in line, but we do not read requests around the clock.
+</div>
+{% endif %}
+{% if notice %}
+<div class="alert alert-success" role="status">{{ notice }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
+
+<p><a href="/my/requests">All my requests</a></p>
+<div class="card shadow-sm">
+  <div class="card-body">
+    <h1 class="h4" data-testid="status">{{ care_request.status_text }}</h1>
+    <p class="text-muted">
+      Sent {{ care_request.created_at|time_ago }}
+      {%- if care_request.department_name %}, with {{ care_request.department_name }}{% endif %}
+      {%- if care_request.by_staff %}. Our staff wrote this down for you.{% endif %}
+    </p>
+    {# pre-wrap shows the patient's own line breaks. The tag must hold nothing but the text,
+       because our line breaks would show as well. #}
+    <p class="text-break" style="white-space: pre-wrap">{{ care_request.description }}</p>
+
+    {% if care_request.cancel_reason %}
+    <hr>
+    <h2 class="h6">Why our staff cancelled it</h2>
+    <p class="text-break m-0" style="white-space: pre-wrap">{{ care_request.cancel_reason }}</p>
+    {% endif %}
+
+    {% if care_request.is_open %}
+    <hr>
+    <form method="post" action="/my/requests/{{ care_request.id }}/cancel">
+      <input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+      <p class="text-muted">
+        Something wrong or no longer needed? Cancel this request. You can send a new one.
+      </p>
+      <button type="submit" class="btn btn-outline-danger">Cancel request</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

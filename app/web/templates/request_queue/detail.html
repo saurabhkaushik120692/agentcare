@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% from "_fields.html" import select_field, textarea_field %}
+
+{# What every form on this page sends along. #}
+{% macro hidden_fields() %}
+<input type="hidden" name="csrf_token" value="{{ current.csrf_token }}">
+<input type="hidden" name="version" value="{{ care_request.version }}">
+{% endmacro %}
+
+{# An action that is folded away until someone clicks its title. No JavaScript needed. Open
+   if there is a message to show, or a text that was not saved. #}
+{% macro folded(title, action, name, label, button, style, hint) %}
+<details class="mb-3"{% if errors.get(name) or values.get(name) %} open{% endif %}>
+  <summary>{{ title }}</summary>
+  <form method="post" action="/requests/{{ care_request.id }}/{{ action }}" class="mt-2" novalidate>
+    {{ hidden_fields() }}
+    {{ textarea_field(name, label, values, errors, hint=hint, maxlength=note_max_length, rows=3) }}
+    <button type="submit" class="btn btn-{{ style }}">{{ button }}</button>
+  </form>
+</details>
+{% endmacro %}
+
+{% block title %}Request from {{ care_request.patient.full_name }} | AgentCare{% endblock %}
+
+{% block content %}
+{% set patient = care_request.patient %}
+{% if notice %}
+<div class="alert alert-success" role="status">{{ notice }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
+{% if care_request.escalation_reason == "emergency_phrase" %}
+<div class="alert alert-danger" role="alert">
+  <strong>This may be an emergency.</strong> The patient's message contains an emergency phrase.
+  {% if patient.phone %}
+  Call them now: <a class="alert-link" href="tel:{{ patient.phone }}">{{ patient.phone }}</a>
+  {% else %}
+  We have no phone number for them. Their email address is {{ patient.email }}.
+  {% endif %}
+</div>
+{% elif care_request.escalation_reason %}
+<div class="alert alert-warning" role="alert">
+  <strong>Paused by staff.</strong>
+  {% if care_request.escalation_note %}{{ care_request.escalation_note }}{% endif %}
+</div>
+{% endif %}
+
+<p><a href="/requests">All requests</a></p>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h1 class="h4">
+          <a href="/patients/{{ patient.id }}">{{ patient.full_name }}</a>
+        </h1>
+        <p class="text-muted">
+          Born {{ patient.date_of_birth.strftime("%d %b %Y") }}, phone {{ patient.phone or "unknown" }}
+        </p>
+        {# As on the patient's page, the tag must hold nothing but the text. #}
+        <p class="text-break" style="white-space: pre-wrap">{{ care_request.description }}</p>
+        <p class="text-muted m-0">
+          Sent {{ care_request.created_at|time_ago }}
+          {%- if care_request.submitted_by_staff %}, written down by {{ care_request.submitted_by_staff }}{% endif %}
+        </p>
+      </div>
+    </div>
+
+    {% if care_request.past_escalations %}
+    <div class="card shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5">Earlier pauses</h2>
+        {% for past in care_request.past_escalations %}
+        <div class="text-break{% if not loop.last %} mb-3{% endif %}" data-testid="past-pause">
+          <div>
+            {{ "Emergency phrase found" if past.reason == "emergency_phrase" else past.note }}
+          </div>
+          {% if past.resolution_note %}<div>Outcome: {{ past.resolution_note }}</div>{% endif %}
+          <small class="text-muted">
+            Ended by {{ past.resolved_by_name }} {{ past.resolved_at|time_ago }}
+          </small>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h5" data-testid="status">{{ care_request.status_text }}</h2>
+        {% if care_request.cancel_reason %}
+        <p class="text-break">Reason: {{ care_request.cancel_reason }}</p>
+        {% endif %}
+        {% if care_request.can_triage %}
+        <form method="post" action="/requests/{{ care_request.id }}/triage" novalidate>
+          {{ hidden_fields() }}
+          {{ select_field("intent", "What does the patient need?", intent_labels.items(),
+                          values, errors) }}
+          {% set options = [] %}
+          {% for department in departments %}
+          {% set _ = options.append((department.id, department.name)) %}
+          {% endfor %}
+          {{ select_field("department_id", "Department", options, values, errors,
+                          required=False, hint="Only required for a new appointment.") }}
+          <button type="submit" class="btn btn-primary">Complete triage</button>
+        </form>
+        {% elif care_request.intent %}
+        <dl class="m-0">
+          <dt>The patient needs</dt>
+          <dd>{{ intent_labels[care_request.intent] }}</dd>
+          <dt>Department</dt>
+          <dd class="m-0">
+            {% if care_request.department %}
+            {{ care_request.department.name }}
+            {%- if not care_request.department.is_active %} (inactive){% endif %}
+            {% else %}
+            None
+            {% endif %}
+          </dd>
+        </dl>
+        {% else %}
+        <p class="m-0">This request has not been through triage.</p>
+        {% endif %}
+
+        {% if "resume" in care_request.moves %}
+        <hr>
+        <form method="post" action="/requests/{{ care_request.id }}/resume" novalidate>
+          {{ hidden_fields() }}
+          {{ textarea_field("outcome", "What did you find out?", values, errors,
+                            hint="For example: “Called the patient, it is not urgent.”",
+                            maxlength=note_max_length, rows=3) }}
+          <button type="submit" class="btn btn-primary">End the pause</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if care_request.moves %}
+    <div class="card shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5">Other actions</h2>
+        {% if "return_to_triage" in care_request.moves %}
+        <form method="post" action="/requests/{{ care_request.id }}/return" class="mb-3">
+          {{ hidden_fields() }}
+          <p class="text-muted mb-2">Wrong department, or the patient needs something else?</p>
+          <button type="submit" class="btn btn-outline-primary">Send back to triage</button>
+        </form>
+        {% endif %}
+        {% if "escalate" in care_request.moves %}
+        {{ folded("Pause this request", "escalate", "concern", "What worries you?",
+                  "Pause request", "warning",
+                  "It moves to the top of the queue until a colleague has looked at it.") }}
+        {% endif %}
+        {% if "cancel" in care_request.moves %}
+        {{ folded("Cancel this request", "cancel", "reason", "Reason", "Cancel request", "danger",
+                  "The patient will read this.") }}
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

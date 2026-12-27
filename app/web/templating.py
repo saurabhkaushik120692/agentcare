@@ -2,7 +2,9 @@
 
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+from fastapi import Request, Response
 from fastapi.templating import Jinja2Templates
 
 from app.core.permissions import Perm
@@ -32,3 +34,18 @@ templates.env.filters["time_ago"] = time_ago
 # A global is available in every template without passing it from each route.
 # (Jinja2's types list only its own globals, hence the ignore.)
 templates.env.globals["Perm"] = Perm  # pyright: ignore[reportArgumentType]
+
+
+def render_private(
+    request: Request, template: str, context: dict[str, Any], status_code: int = 200
+) -> Response:
+    """Render a page that shows a patient's data."""
+    return templates.TemplateResponse(
+        request,
+        template,
+        context,
+        status_code=status_code,
+        # Computers are shared, at the front desk and at home. Without this, the Back button
+        # could show the page from the browser's cache after signing out.
+        headers={"Cache-Control": "no-store"},
+    )

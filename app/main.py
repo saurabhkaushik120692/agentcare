@@ -23,9 +23,11 @@ from app.web.routes import (
     doctors,
     health,
     home,
+    my_requests,
     password_reset,
     patients,
     registration,
+    request_queue,
 )
 
 
@@ -62,6 +64,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(registration.router)
     app.include_router(password_reset.router)
     app.include_router(patients.router)
+    app.include_router(my_requests.router)
+    app.include_router(request_queue.router)
     app.include_router(departments.router)
     app.include_router(doctors.router)
     app.include_router(home.router)

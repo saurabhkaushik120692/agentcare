@@ -123,6 +123,32 @@ class DepartmentUnavailable(Conflict):
     default_message = "This department is not available. Choose another one."
 
 
+class AlreadyChanged(Conflict):
+    """Someone else changed the record after the user opened the page."""
+
+    code = "already_changed"
+    default_message = (
+        "Someone else has changed this in the meantime. Reload the page to see the current status."
+    )
+
+
+class InvalidMove(Conflict):
+    """The workflow does not allow this move from the state the run is in (ADR 0006)."""
+
+    code = "invalid_move"
+    default_message = "This is no longer possible. Reload the page to see the current status."
+
+
+class TooManyOpenRequests(Conflict):
+    """The patient has as many unfinished care requests as we allow."""
+
+    code = "too_many_open_requests"
+    default_message = (
+        "You have too many open requests. Wait until one is finished, or cancel one you no "
+        "longer need."
+    )
+
+
 class ExternalServiceError(AppError):
     """An outside service (email, storage, later the LLM) failed after retries."""
 

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}My requests | AgentCare{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 m-0">My requests</h1>
+  <a class="btn btn-primary" href="/my/requests/new">New request</a>
+</div>
+
+{% if care_requests %}
+<div class="list-group shadow-sm">
+  {% for care_request in care_requests %}
+  <a class="list-group-item list-group-item-action" href="/my/requests/{{ care_request.id }}">
+    <div class="d-flex justify-content-between gap-3">
+      <strong>{{ care_request.status_text }}</strong>
+      <small class="text-muted text-nowrap">{{ care_request.created_at|time_ago }}</small>
+    </div>
+    <div class="text-muted text-break">{{ care_request.description|truncate(120) }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p>You have not made any requests yet. Tell us what you need, and our staff will help you.</p>
+{% endif %}
+{% endblock %}

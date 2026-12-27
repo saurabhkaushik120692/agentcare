@@ -9,16 +9,22 @@ import secrets
 from datetime import UTC, date, datetime, timedelta
 
 from app.models import (
+    CareRequest,
     Department,
     Doctor,
     EmailKind,
     EmailOutbox,
+    Escalation,
+    EscalationReason,
     PatientProfile,
     Role,
+    RunStatus,
+    Step,
     TokenPurpose,
     User,
     UserSession,
     UserToken,
+    WorkflowRun,
 )
 
 
@@ -81,3 +87,33 @@ def make_doctor(department: Department, **overrides: object) -> Doctor:
         **overrides,
     }
     return Doctor(**fields)
+
+
+def make_care_request(patient: PatientProfile, **overrides: object) -> CareRequest:
+    """A request the patient submitted themselves, not triaged yet."""
+    fields: dict[str, object] = {
+        "patient": patient,
+        "submitted_by": patient.user,
+        "description": "I would like to see someone about my knee.",
+        **overrides,
+    }
+    return CareRequest(**fields)
+
+
+def make_run(care_request: CareRequest, **overrides: object) -> WorkflowRun:
+    fields: dict[str, object] = {
+        "care_request": care_request,
+        "current_step": Step.TRIAGE,
+        "status": RunStatus.ACTIVE,
+        **overrides,
+    }
+    return WorkflowRun(**fields)
+
+
+def make_escalation(run: WorkflowRun, **overrides: object) -> Escalation:
+    fields: dict[str, object] = {
+        "run": run,
+        "reason": EscalationReason.STAFF_CONCERN,
+        **overrides,
+    }
+    return Escalation(**fields)
