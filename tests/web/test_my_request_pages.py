@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.models import CareRequest, PatientProfile, Role, User, WorkflowRun
+from app.models import CareRequest, PatientProfile, Role, RunStatus, User, WorkflowRun
 from app.services.care_requests import MAX_OPEN_REQUESTS
 from tests.support.factories import make_care_request, make_profile, make_run, make_user
 from tests.support.pages import post, sign_in
@@ -118,6 +118,21 @@ async def test_cancel(patient_browser: AsyncClient, db_session: AsyncSession) ->
     again = await post(patient_browser, action)
     assert again.status_code == 409
     assert "This is no longer possible." in again.text
+
+
+async def test_the_reason_why_staff_cancelled(
+    patient_browser: AsyncClient, db_session: AsyncSession
+) -> None:
+    await submit(patient_browser, KNEE)
+    run = (await db_session.scalars(select(WorkflowRun))).one()
+    run.status = RunStatus.CANCELLED
+    run.cancel_reason = "Please see <your> dentist."
+    await db_session.commit()
+
+    page = await patient_browser.get(f"{LIST}/{run.care_request_id}")
+
+    assert "Why our staff cancelled it" in page.text
+    assert "Please see &lt;your&gt; dentist." in page.text
 
 
 async def test_somebody_elses_request(

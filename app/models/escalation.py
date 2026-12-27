@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.common import IntFK, IntPK, enum_column
+from app.models.user import User
 from app.models.workflow_run import WorkflowRun
 
 NOTE_MAX_LENGTH = 500
@@ -38,9 +39,11 @@ class Escalation(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     resolved_at: Mapped[datetime | None]
     resolved_by_user_id: Mapped[IntFK | None] = mapped_column(ForeignKey("users.id"))
+    # What they found out. None if the patient ended the pause by cancelling.
     resolution_note: Mapped[str | None] = mapped_column(String(NOTE_MAX_LENGTH))
 
     run: Mapped[WorkflowRun] = relationship(lazy="raise")
+    resolved_by: Mapped[User | None] = relationship(lazy="raise")
 
     def __repr__(self) -> str:
         return f"<Escalation id={self.id} run_id={self.run_id} reason={self.reason}>"

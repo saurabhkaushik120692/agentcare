@@ -159,9 +159,11 @@ async def test_ending_the_pause_resolves_the_escalation(
     assert (escalation.run_id, escalation.note) == (run.id, "Please check")
     assert escalation.resolved_at is None
 
-    await workflow.transition(db_session, ctx, run, move, seen_version=2)
+    await workflow.transition(db_session, ctx, run, move, seen_version=2, note="Checked")
     await db_session.commit()
 
+    assert escalation.resolution_note == "Checked"
+    assert run.cancel_reason == ("Checked" if move is Move.CANCEL else None)
     assert escalation.resolved_at is not None
     assert escalation.resolved_by_user_id == ctx.actor.user_id
 
@@ -176,6 +178,15 @@ async def test_escalations_need_a_reason_and_a_person_to_resolve_them(
     with pytest.raises(ValueError, match="by a person"):
         await workflow.transition(
             db_session, RequestContext(None), run, Move.RESUME, seen_version=2
+        )
+
+
+async def test_a_note_is_never_silently_lost(
+    db_session: AsyncSession, run: WorkflowRun, ctx: RequestContext
+) -> None:
+    with pytest.raises(ValueError, match="stored nowhere"):
+        await workflow.transition(
+            db_session, ctx, run, Move.COMPLETE_STEP, seen_version=1, note="Hello"
         )
 
 

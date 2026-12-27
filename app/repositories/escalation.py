@@ -35,3 +35,13 @@ class EscalationRepository(BaseRepository[Escalation]):
     async def count_open(self) -> int:
         query = select(func.count()).select_from(Escalation).where(Escalation.resolved_at.is_(None))
         return await self.db.scalar(query) or 0
+
+    async def list_resolved(self, run_id: int) -> Sequence[Escalation]:
+        """The run's earlier escalations, the newest first, with who resolved them."""
+        query = (
+            select(Escalation)
+            .where(Escalation.run_id == run_id, Escalation.resolved_at.is_not(None))
+            .order_by(Escalation.id.desc())
+            .options(joinedload(Escalation.resolved_by))
+        )
+        return (await self.db.scalars(query)).all()

@@ -63,6 +63,7 @@ async def transition(
     *,
     seen_version: int | None,
     output: dict[str, Any] | None = None,
+    note: str | None = None,
 ) -> None:
     """Make a move, or raise InvalidMove or AlreadyChanged and change nothing.
 
@@ -75,12 +76,17 @@ async def transition(
 
     `output` is what was decided: ids and choices only, never the patient's words.
 
+    `note` is what staff wrote about it: why they cancel, which the patient reads, or what
+    they found out before they resume.
+
     An escalated run always has exactly one open row in `escalations`. So escalating goes
     through escalate(), which adds it, and any move that ends the pause resolves it here.
     """
     if move is Move.ESCALATE:
         raise ValueError("use escalate(), which also records the reason")
-    await _make_move(db, ctx, run, move, seen_version, output or {})
+    if note is not None and move not in (Move.RESUME, Move.CANCEL):
+        raise ValueError(f"a note with {move} would be lost: it is stored nowhere")
+    await _make_move(db, ctx, run, move, seen_version, output or {}, note)
 
 
 async def escalate(
@@ -104,6 +110,7 @@ async def _make_move(
     move: Move,
     seen_version: int | None,
     output: dict[str, Any],
+    note: str | None = None,
 ) -> None:
     # Someone may have opened the page ten minutes ago, and the run has changed since.
     if seen_version is not None and seen_version != run.version:
@@ -113,6 +120,8 @@ async def _make_move(
     new = next_state(old, move, run.care_request.intent)
     run.current_step = new.step
     run.status = new.status
+    if move is Move.CANCEL:
+        run.cancel_reason = note
     try:
         await db.flush()  # UPDATE now, so that a clash shows up here
     except StaleDataError as exc:
@@ -121,11 +130,13 @@ async def _make_move(
         await db.rollback()
         raise AlreadyChanged() from exc
     if old.status is RunStatus.ESCALATED:
-        await _resolve_escalation(db, ctx, run)
+        await _resolve_escalation(db, ctx, run, note)
     _record(db, ctx, run, move, old.step, output)
 
 
-async def _resolve_escalation(db: AsyncSession, ctx: RequestContext, run: WorkflowRun) -> None:
+async def _resolve_escalation(
+    db: AsyncSession, ctx: RequestContext, run: WorkflowRun, note: str | None
+) -> None:
     """Close the open escalation. Every move out of "escalated" ends up here."""
     escalation = await EscalationRepository(db).get_open(run.id)
     if escalation is None or ctx.actor is None:
@@ -133,6 +144,7 @@ async def _resolve_escalation(db: AsyncSession, ctx: RequestContext, run: Workfl
         raise ValueError("an escalation can only be resolved once, and by a person")
     escalation.resolved_at = datetime.now(UTC)
     escalation.resolved_by_user_id = ctx.actor.user_id
+    escalation.resolution_note = note
 
 
 def _record(

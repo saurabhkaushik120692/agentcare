@@ -30,6 +30,12 @@
        because our line breaks would show as well. #}
     <p class="text-break" style="white-space: pre-wrap">{{ care_request.description }}</p>
 
+    {% if care_request.cancel_reason %}
+    <hr>
+    <h2 class="h6">Why our staff cancelled it</h2>
+    <p class="text-break m-0" style="white-space: pre-wrap">{{ care_request.cancel_reason }}</p>
+    {% endif %}
+
     {% if care_request.is_open %}
     <hr>
     <form method="post" action="/my/requests/{{ care_request.id }}/cancel">

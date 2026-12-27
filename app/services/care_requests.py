@@ -106,6 +106,7 @@ class CareRequestService:
             is_open=run.status not in FINAL_STATUSES,
             is_emergency=escalation is not None
             and escalation.reason is EscalationReason.EMERGENCY_PHRASE,
+            cancel_reason=run.cancel_reason,
         )
 
     async def cancel_mine(self, request_id: int) -> None:

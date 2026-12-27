@@ -94,3 +94,15 @@ def _after(step: Step, intent: Intent | None) -> RunState:
     if position == len(plan) - 1:
         return RunState(step, RunStatus.COMPLETED)
     return RunState(plan[position + 1], RunStatus.ACTIVE)
+
+
+def is_allowed(state: RunState, move: Move) -> bool:
+    """Whether to offer `move` on a page. It asks the rules, so the two can't disagree.
+
+    Not for "complete step", which needs the intent and has its own form at every step.
+    """
+    try:
+        next_state(state, move)
+    except InvalidMove:
+        return False
+    return True

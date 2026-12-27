@@ -17,6 +17,7 @@ from app.core.errors import (
 )
 from app.db.engine import make_session_factory
 from app.models import (
+    AuditAction,
     AuditEvent,
     CareRequest,
     Department,
@@ -31,7 +32,7 @@ from app.models import (
     WorkflowRun,
     WorkflowStep,
 )
-from app.schemas.request_queue import TriageForm
+from app.schemas.request_queue import NoteForm, TriageForm
 from app.services import request_queue
 from app.services.request_queue import RequestQueueService
 from tests.support.factories import (
@@ -44,6 +45,8 @@ from tests.support.factories import (
 )
 
 pytestmark = pytest.mark.anyio
+
+NOTE = NoteForm(note="Please have a look")
 
 
 @pytest.fixture
@@ -97,6 +100,14 @@ async def test_patients_are_refused(db_session: AsyncSession, role: Role | None)
     with pytest.raises(PermissionDenied):
         form = TriageForm(intent=Intent.DOCUMENTS, department_id=None)
         await service.triage(1, form, seen_version=1)
+    with pytest.raises(PermissionDenied):
+        await service.escalate(1, NOTE, seen_version=1)
+    with pytest.raises(PermissionDenied):
+        await service.resume(1, NOTE, seen_version=1)
+    with pytest.raises(PermissionDenied):
+        await service.return_to_triage(1, seen_version=1)
+    with pytest.raises(PermissionDenied):
+        await service.cancel(1, NOTE, seen_version=1)
 
 
 # --- The queue ---
@@ -255,6 +266,98 @@ async def test_the_department_must_be_active(
 async def test_unknown_request(service: RequestQueueService) -> None:
     with pytest.raises(NotFound):
         await service.get(999_999)
+
+
+# --- Pause, resume, send back, cancel ---
+
+
+async def test_pause_and_resume(
+    db_session: AsyncSession, service: RequestQueueService, patient: PatientProfile
+) -> None:
+    run = await save_run(db_session, patient, Step.SCHEDULING)
+    request_id = run.care_request_id
+
+    await service.escalate(request_id, NOTE, seen_version=1)
+
+    paused = await service.get(request_id)
+    assert paused.moves == {Move.RESUME, Move.CANCEL}
+    assert (paused.escalation_reason, paused.escalation_note) == (
+        EscalationReason.STAFF_CONCERN,
+        NOTE.note,
+    )
+
+    await service.resume(request_id, NoteForm(note="All fine"), seen_version=2)
+
+    resumed = await service.get(request_id)
+    assert resumed.status_text == "Ready for scheduling"  # the step it was paused at
+    assert resumed.moves == {Move.ESCALATE, Move.RETURN_TO_TRIAGE, Move.CANCEL}
+    assert resumed.escalation_reason is None
+    [past] = resumed.past_escalations
+    assert (past.note, past.resolution_note) == (NOTE.note, "All fine")
+
+
+async def test_return_to_triage_keeps_the_choices(
+    db_session: AsyncSession,
+    service: RequestQueueService,
+    patient: PatientProfile,
+    cardiology: Department,
+) -> None:
+    run = await save_run(db_session, patient)
+    form = TriageForm(intent=Intent.BOOK, department_id=cardiology.id)
+    await service.triage(run.care_request_id, form, seen_version=1)
+
+    await service.return_to_triage(run.care_request_id, seen_version=2)
+
+    detail = await service.get(run.care_request_id)
+    assert detail.can_triage
+    assert detail.intent is Intent.BOOK
+    assert detail.department is not None
+
+
+async def test_cancel(
+    db_session: AsyncSession, service: RequestQueueService, patient: PatientProfile
+) -> None:
+    run = await save_run(db_session, patient)
+
+    await service.cancel(run.care_request_id, NOTE, seen_version=1)
+
+    detail = await service.get(run.care_request_id)
+    assert (detail.status_text, detail.cancel_reason) == ("Triage, cancelled", NOTE.note)
+    assert detail.moves == set()
+    with pytest.raises(InvalidMove):
+        await service.cancel(run.care_request_id, NOTE, seen_version=2)
+
+
+async def test_what_staff_write_stays_out_of_the_audit_log_and_history(
+    db_session: AsyncSession, service: RequestQueueService, patient: PatientProfile
+) -> None:
+    run = await save_run(db_session, patient)
+    await service.escalate(run.care_request_id, NOTE, seen_version=1)
+    await service.cancel(run.care_request_id, NOTE, seen_version=2)
+
+    events = (await db_session.scalars(select(AuditEvent).order_by(AuditEvent.id))).all()
+    assert [event.action for event in events] == [
+        AuditAction.REQUEST_ESCALATED,
+        AuditAction.REQUEST_CANCELLED,
+    ]
+    steps = (await db_session.scalars(select(WorkflowStep))).all()
+    for saved in [*(event.details for event in events), *(step.output for step in steps)]:
+        assert NOTE.note not in str(saved)
+
+
+async def test_actions_from_an_old_page_change_nothing(
+    db_session: AsyncSession, service: RequestQueueService, patient: PatientProfile
+) -> None:
+    run = await save_run(db_session, patient, Step.SCHEDULING)
+
+    with pytest.raises(AlreadyChanged):
+        await service.escalate(run.care_request_id, NOTE, seen_version=9)
+    with pytest.raises(AlreadyChanged):
+        await service.return_to_triage(run.care_request_id, seen_version=9)
+    with pytest.raises(AlreadyChanged):
+        await service.cancel(run.care_request_id, NOTE, seen_version=9)
+
+    assert (run.status, run.cancel_reason) == (RunStatus.ACTIVE, None)
 
 
 # --- Two people at the same moment ---

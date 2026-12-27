@@ -27,6 +27,7 @@ from tests.support.pages import hidden_field, post, sign_in
 pytestmark = pytest.mark.anyio
 
 QUEUE = "/requests"
+ACTIONS = ["triage", "escalate", "resume", "return", "cancel"]
 NAV_LINK = 'href="/requests"'
 
 
@@ -65,7 +66,8 @@ async def test_patients_are_refused(browser: AsyncClient, db_session: AsyncSessi
 
     for page in (QUEUE, f"{QUEUE}/1"):
         assert (await browser.get(page)).status_code == 403
-    assert (await post(browser, f"{QUEUE}/1/triage", version="1")).status_code == 403
+    for action in ACTIONS:
+        assert (await post(browser, f"{QUEUE}/1/{action}", version="1")).status_code == 403
     assert NAV_LINK not in (await browser.get("/")).text
 
 
@@ -81,9 +83,10 @@ async def test_everyone_else_sees_the_queue(
     assert "Needs attention" not in page.text
 
 
-async def test_triage_needs_the_csrf_token(staff_browser: AsyncClient) -> None:
-    response = await staff_browser.post(f"{QUEUE}/1/triage", data={"version": "1"})
-    assert response.status_code == 403
+async def test_every_form_needs_the_csrf_token(staff_browser: AsyncClient) -> None:
+    for action in ACTIONS:
+        response = await staff_browser.post(f"{QUEUE}/1/{action}", data={"version": "1"})
+        assert response.status_code == 403
 
 
 async def test_triage(staff_browser: AsyncClient, run: WorkflowRun, cardiology: Department) -> None:
@@ -139,7 +142,7 @@ async def test_someone_else_was_faster(staff_browser: AsyncClient, run: Workflow
     response = await post(staff_browser, address, **form)
 
     assert response.status_code == 409
-    assert "Someone else has changed this request" in response.text
+    assert "This request had already changed" in response.text
     assert "Complete triage" not in response.text
 
 
@@ -187,3 +190,83 @@ async def test_unknown_addresses(staff_browser: AsyncClient) -> None:
 async def test_pages_are_not_cached(staff_browser: AsyncClient, run: WorkflowRun) -> None:
     for page in (QUEUE, f"{QUEUE}/{run.care_request_id}"):
         assert (await staff_browser.get(page)).headers["cache-control"] == "no-store"
+
+
+async def test_pause_and_resume(staff_browser: AsyncClient, run: WorkflowRun) -> None:
+    address = f"{QUEUE}/{run.care_request_id}"
+
+    response = await post(
+        staff_browser, f"{address}/escalate", version="1", concern="Sounds <serious>"
+    )
+    page = await staff_browser.get(response.headers["location"])
+    assert "Request paused." in page.text
+    assert "Paused by staff" in page.text
+    page = await staff_browser.get(address)
+    assert "Sounds &lt;serious&gt;" in page.text
+    assert "Pause this request" not in page.text
+
+    response = await post(staff_browser, f"{address}/resume", version="2", outcome="All fine")
+    page = await staff_browser.get(response.headers["location"])
+    assert "no longer paused" in page.text
+    assert "Outcome: All fine" in page.text
+    assert "Ended by Sam Staff" in page.text
+    assert "Complete triage" in page.text
+
+
+async def test_send_back_to_triage(
+    staff_browser: AsyncClient, db_session: AsyncSession, care_request: CareRequest
+) -> None:
+    care_request.intent = Intent.DOCUMENTS
+    run = make_run(care_request, current_step=Step.DOCUMENTS)
+    db_session.add(run)
+    await db_session.commit()
+    address = f"{QUEUE}/{run.care_request_id}"
+    assert "Send back to triage" in (await staff_browser.get(address)).text
+
+    response = await post(staff_browser, f"{address}/return", version="1")
+
+    page = await staff_browser.get(response.headers["location"])
+    assert "Request sent back to triage." in page.text
+    assert '<option value="documents" selected>' in page.text
+    assert "Send back to triage" not in page.text
+
+
+async def test_cancel(staff_browser: AsyncClient, run: WorkflowRun) -> None:
+    address = f"{QUEUE}/{run.care_request_id}"
+
+    response = await post(staff_browser, f"{address}/cancel", version="1", reason="We are <full>")
+
+    page = await staff_browser.get(response.headers["location"])
+    assert "Request cancelled." in page.text
+    page = await staff_browser.get(address)
+    assert "Reason: We are &lt;full&gt;" in page.text
+    assert "Other actions" not in page.text
+
+
+@pytest.mark.parametrize(
+    ("action", "field"), [("escalate", "concern"), ("resume", "outcome"), ("cancel", "reason")]
+)
+async def test_the_note_is_required_and_kept(
+    staff_browser: AsyncClient, db_session: AsyncSession, run: WorkflowRun, action: str, field: str
+) -> None:
+    if action == "resume":
+        run.status = RunStatus.ESCALATED
+        db_session.add(make_escalation(run))
+        await db_session.commit()
+    address = f"{QUEUE}/{run.care_request_id}/{action}"
+    version = str(run.version)
+
+    response = await post(staff_browser, address, version=version)
+    assert response.status_code == 400
+    # Once: in this form only, not in the others on the page.
+    assert response.text.count("Write a short explanation.") == 1
+    assert f'id="{field}-help">Write a short explanation.' in response.text
+
+    response = await post(staff_browser, address, version=version, **{field: "x" * 501})
+    assert response.status_code == 400
+    assert "x" * 501 in response.text
+
+    # Sent from a page that is out of date: the text is not lost.
+    response = await post(staff_browser, address, version="99", **{field: "My long note"})
+    assert response.status_code == 409
+    assert "My long note</textarea>" in response.text

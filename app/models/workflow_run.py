@@ -2,13 +2,15 @@
 
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index
+from sqlalchemy import ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.care_request import CareRequest
 from app.models.common import IntFK, IntPK, TimestampMixin, enum_column
 from app.models.workflow_states import FINAL_STATUSES, RunStatus, Step
+
+CANCEL_REASON_MAX_LENGTH = 500
 
 
 class WorkflowRun(TimestampMixin, Base):
@@ -24,6 +26,9 @@ class WorkflowRun(TimestampMixin, Base):
     care_request_id: Mapped[IntFK] = mapped_column(ForeignKey("care_requests.id"), index=True)
     current_step: Mapped[Step] = mapped_column(enum_column(Step, "current_step"))
     status: Mapped[RunStatus] = mapped_column(enum_column(RunStatus, "status"))
+    # Why staff cancelled it. The patient reads this. None if the patient cancelled it
+    # themselves, and for every run that is not cancelled.
+    cancel_reason: Mapped[str | None] = mapped_column(String(CANCEL_REASON_MAX_LENGTH))
     # Counts the changes to this row. See __mapper_args__, which needs the "= mapped_column()":
     # with only a type, there would be no `version` variable to refer to.
     version: Mapped[int] = mapped_column()
