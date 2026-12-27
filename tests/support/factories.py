@@ -9,6 +9,7 @@ import secrets
 from datetime import UTC, date, datetime, timedelta
 
 from app.models import (
+    AppointmentSlot,
     CareRequest,
     Department,
     Doctor,
@@ -87,6 +88,18 @@ def make_doctor(department: Department, **overrides: object) -> Doctor:
         **overrides,
     }
     return Doctor(**fields)
+
+
+def make_slot(doctor: Doctor, **overrides: object) -> AppointmentSlot:
+    """Half an hour, a week from now. A test with several slots must set their times."""
+    starts_at = datetime.now(UTC) + timedelta(days=7)
+    fields: dict[str, object] = {
+        "doctor": doctor,
+        "starts_at": starts_at,
+        "ends_at": starts_at + timedelta(minutes=30),
+        **overrides,
+    }
+    return AppointmentSlot(**fields)
 
 
 def make_care_request(patient: PatientProfile, **overrides: object) -> CareRequest:

@@ -3,6 +3,7 @@
 import os
 from datetime import timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import ValidationError
@@ -40,6 +41,7 @@ def test_defaults_when_nothing_is_set() -> None:
     assert settings.session_idle_timeout == timedelta(minutes=30)
     assert settings.cookie_secure is True
     assert settings.smtp_security == "starttls"
+    assert settings.clinic_time_zone == ZoneInfo("Asia/Kolkata")
 
 
 def test_reads_prefixed_environment_variable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -186,6 +188,14 @@ def test_phone_region_must_be_a_two_letter_code(monkeypatch: pytest.MonkeyPatch)
 @pytest.mark.parametrize("number", ["", "call us", "112 or 108"])
 def test_emergency_number_must_be_a_number(monkeypatch: pytest.MonkeyPatch, number: str) -> None:
     monkeypatch.setenv("AGENTCARE_EMERGENCY_NUMBER", number)
+
+    with pytest.raises(ValidationError):
+        load_settings()
+
+
+@pytest.mark.parametrize("name", ["", "Kolkata", "+05:30"])
+def test_clinic_time_zone_must_exist(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setenv("AGENTCARE_CLINIC_TIME_ZONE", name)
 
     with pytest.raises(ValidationError):
         load_settings()

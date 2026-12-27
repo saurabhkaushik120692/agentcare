@@ -29,6 +29,8 @@ class AuditAction(StrEnum):
     DOCTOR_CHANGED = "doctor_changed"
     DOCTOR_DEACTIVATED = "doctor_deactivated"
     DOCTOR_REACTIVATED = "doctor_reactivated"
+    SLOTS_ADDED = "slots_added"
+    SLOT_WITHDRAWN = "slot_withdrawn"
     REQUEST_SUBMITTED = "request_submitted"
     REQUEST_STEP_COMPLETED = "request_step_completed"
     REQUEST_ESCALATED = "request_escalated"

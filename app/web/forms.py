@@ -64,6 +64,8 @@ def field_errors(exc: ValidationError) -> dict[str, str]:
             message = str(details["error"])
         elif error["type"].startswith("date"):
             message = "Enter a complete date."
+        elif error["type"].startswith("time"):
+            message = "Enter a time."
         elif error["type"] == "string_too_long":
             message = f"Use at most {details['max_length']} characters."
         else:

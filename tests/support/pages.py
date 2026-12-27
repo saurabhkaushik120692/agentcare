@@ -48,6 +48,6 @@ async def sign_in(browser: AsyncClient, db_session: AsyncSession, role: Role) ->
     browser.cookies.set("agentcare_session", token)
 
 
-async def post(browser: AsyncClient, path: str, **form: str) -> Response:
-    """Send a form as the user from sign_in()."""
+async def post(browser: AsyncClient, path: str, **form: str | list[str]) -> Response:
+    """Send a form as the user from sign_in(). A list sends its field several times."""
     return await browser.post(path, data={"csrf_token": CSRF_TOKEN, **form})
