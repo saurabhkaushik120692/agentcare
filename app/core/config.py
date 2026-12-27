@@ -3,6 +3,7 @@
 from datetime import timedelta
 from functools import lru_cache
 from typing import Literal, Self
+from zoneinfo import ZoneInfo
 
 from pydantic import Field, HttpUrl, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -64,6 +65,10 @@ class Settings(BaseSettings):
 
     # The number we tell patients to call in an emergency. 112 is India's.
     emergency_number: str = Field(default="112", pattern="^[0-9]{2,15}$")
+
+    # Where the clinic is. Pages show times, and read them from forms, in this zone: an
+    # appointment at 9:00 is at 9:00 there, wherever the person looking at it is.
+    clinic_time_zone: ZoneInfo = ZoneInfo("Asia/Kolkata")
 
     # Outgoing email over SMTP (ADR 0009). The defaults reach a local Mailpit, except
     # that encryption is on unless turned off, for the same reason as cookie_secure.

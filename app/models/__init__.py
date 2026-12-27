@@ -5,6 +5,7 @@ Base.metadata, which is what Alembic compares with the database. A model missing
 from this file looks "deleted" to autogenerate.
 """
 
+from app.models.appointment_slot import AppointmentSlot
 from app.models.audit_event import AuditAction, AuditEvent
 from app.models.care_request import CareRequest
 from app.models.department import Department
@@ -21,6 +22,7 @@ from app.models.workflow_step import WorkflowStep
 
 __all__ = [
     "FINAL_STATUSES",
+    "AppointmentSlot",
     "AuditAction",
     "AuditEvent",
     "CareRequest",
