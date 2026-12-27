@@ -123,6 +123,13 @@ class DepartmentUnavailable(Conflict):
     default_message = "This department is not available. Choose another one."
 
 
+class InvalidMove(Conflict):
+    """The workflow does not allow this move from the state the run is in (ADR 0006)."""
+
+    code = "invalid_move"
+    default_message = "This is no longer possible. Reload the page to see the current status."
+
+
 class ExternalServiceError(AppError):
     """An outside service (email, storage, later the LLM) failed after retries."""
 
