@@ -29,6 +29,12 @@ class AuditAction(StrEnum):
     DOCTOR_CHANGED = "doctor_changed"
     DOCTOR_DEACTIVATED = "doctor_deactivated"
     DOCTOR_REACTIVATED = "doctor_reactivated"
+    REQUEST_SUBMITTED = "request_submitted"
+    REQUEST_STEP_COMPLETED = "request_step_completed"
+    REQUEST_ESCALATED = "request_escalated"
+    REQUEST_RESUMED = "request_resumed"
+    REQUEST_RETURNED_TO_TRIAGE = "request_returned_to_triage"
+    REQUEST_CANCELLED = "request_cancelled"
 
 
 class AuditEvent(Base):
