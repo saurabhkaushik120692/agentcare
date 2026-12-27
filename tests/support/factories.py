@@ -9,6 +9,8 @@ import secrets
 from datetime import UTC, date, datetime, timedelta
 
 from app.models import (
+    Department,
+    Doctor,
     EmailKind,
     EmailOutbox,
     PatientProfile,
@@ -65,3 +67,17 @@ def make_email(user: User, **overrides: object) -> EmailOutbox:
 def make_profile(user: User, **overrides: object) -> PatientProfile:
     fields: dict[str, object] = {"user": user, "date_of_birth": date(1990, 1, 31), **overrides}
     return PatientProfile(**fields)
+
+
+def make_department(name: str = "Cardiology", **overrides: object) -> Department:
+    fields: dict[str, object] = {"name": name, **overrides}
+    return Department(**fields)
+
+
+def make_doctor(department: Department, **overrides: object) -> Doctor:
+    fields: dict[str, object] = {
+        "department": department,
+        "full_name": "Dr. Meera Nair",
+        **overrides,
+    }
+    return Doctor(**fields)
